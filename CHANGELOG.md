@@ -2,6 +2,14 @@
 
 All notable changes to `project-work` are documented in this file.
 
+## [0.2.0] - 2026-12-30
+
+### Added
+- Validated `priority` field (`low`, `medium`, `high`) on `Task` and `--priority` option for `add` and `list`.
+- `edit`, `search`, `clear`, and `stats` methods in `TaskManager` and matching CLI commands.
+- Expanded unit tests in `tests/test_task_manager.py` and new CLI integration tests in `tests/test_cli.py`.
+- GitHub Actions workflow to run unit tests on pushes and pull requests (`.github/workflows/tests.yml`).
+
 ## [0.1.0] - 2026-12-30
 
 ### Added
