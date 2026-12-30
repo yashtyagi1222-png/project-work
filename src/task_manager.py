@@ -1,0 +1,75 @@
+"""Core task management logic with JSON file persistence."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import asdict, dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import List, Optional
+
+DEFAULT_STORE = Path("tasks.json")
+
+
+@dataclass
+class Task:
+    """Represents a single task item."""
+
+    id: int
+    title: str
+    done: bool = False
+    created_at: str = ""
+
+    def __post_init__(self) -> None:
+        if not self.created_at:
+            self.created_at = datetime.now(timezone.utc).isoformat()
+
+
+class TaskManager:
+    """Manages loading, modifying, and saving tasks."""
+
+    def __init__(self, store_path: Path | str = DEFAULT_STORE) -> None:
+        self.store_path = Path(store_path)
+        self.tasks: List[Task] = self._load()
+
+    def _load(self) -> List[Task]:
+        if not self.store_path.exists():
+            return []
+        raw = json.loads(self.store_path.read_text(encoding="utf-8"))
+        return [Task(**item) for item in raw]
+
+    def _save(self) -> None:
+        self.store_path.parent.mkdir(parents=True, exist_ok=True)
+        payload = json.dumps([asdict(task) for task in self.tasks], indent=2)
+        self.store_path.write_text(payload + "\n", encoding="utf-8")
+
+    def add(self, title: str) -> Task:
+        cleaned = title.strip()
+        if not cleaned:
+            raise ValueError("Task title cannot be empty.")
+        next_id = max((task.id for task in self.tasks), default=0) + 1
+        task = Task(id=next_id, title=cleaned)
+        self.tasks.append(task)
+        self._save()
+        return task
+
+    def list_tasks(self, show_done: bool = True) -> List[Task]:
+        if show_done:
+            return list(self.tasks)
+        return [task for task in self.tasks if not task.done]
+
+    def complete(self, task_id: int) -> Optional[Task]:
+        for task in self.tasks:
+            if task.id == task_id:
+                task.done = True
+                self._save()
+                return task
+        return None
+
+    def delete(self, task_id: int) -> bool:
+        for index, task in enumerate(self.tasks):
+            if task.id == task_id:
+                del self.tasks[index]
+                self._save()
+                return True
+        return False
