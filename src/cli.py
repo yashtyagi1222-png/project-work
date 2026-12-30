@@ -386,6 +386,9 @@ def build_parser() -> argparse.ArgumentParser:
     agenda_parser.add_argument("--color", choices=("auto", "always", "never"), default="auto")
     agenda_parser.add_argument("--json", action="store_true", help="Output agenda as JSON.")
 
+    deps_parser = subparsers.add_parser("deps", help="Show dependency graph summary.")
+    deps_parser.add_argument("--json", action="store_true", help="Output summary as JSON.")
+
     return parser
 
 
@@ -772,6 +775,14 @@ def _dispatch(args: argparse.Namespace, manager: TaskManager) -> int:
             print(json.dumps(payload, indent=2))
             return 0
         print(format_agenda(agenda, use_color=should_color(args.color)))
+        return 0
+
+    if args.command == "deps":
+        summary = dependency_summary(manager)
+        if args.json:
+            print(json.dumps(summary, indent=2))
+            return 0
+        print(format_dependency_summary(summary))
         return 0
 
     return 1
