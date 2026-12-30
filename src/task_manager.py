@@ -122,11 +122,14 @@ class TaskManager:
         task_id: int,
         title: Optional[str] = None,
         priority: Optional[str] = None,
+        due_date: Optional[str] = None,
+        tags: Optional[Sequence[str]] = None,
     ) -> Optional[Task]:
         if priority is not None and priority not in VALID_PRIORITIES:
             raise ValueError(
                 f"Invalid priority '{priority}'. Choose from: {', '.join(VALID_PRIORITIES)}."
             )
+        validated_due = _validate_due_date(due_date) if due_date is not None else None
         for task in self.tasks:
             if task.id == task_id:
                 if title is not None:
@@ -136,6 +139,10 @@ class TaskManager:
                     task.title = cleaned
                 if priority is not None:
                     task.priority = priority
+                if due_date is not None:
+                    task.due_date = validated_due
+                if tags is not None:
+                    task.tags = _normalize_tags(tags)
                 self._save()
                 return task
         return None
