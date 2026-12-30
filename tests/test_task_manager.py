@@ -178,6 +178,58 @@ class TestTaskManager(unittest.TestCase):
             {"old": 1, "urgent": 1, "work": 2},
         )
 
+    def test_subtask_lifecycle(self) -> None:
+        task = self.manager.add("Release checklist")
+        self.assertIsNotNone(self.manager.add_subtask(task.id, "Tag commit"))
+        self.assertIsNotNone(self.manager.add_subtask(task.id, "Publish notes"))
+        self.assertIsNotNone(self.manager.set_subtask_done(task.id, 1, done=True))
+        self.assertIsNone(self.manager.set_subtask_done(task.id, 5, done=True))
+        self.assertTrue(self.manager.remove_subtask(task.id, 2))
+        self.assertFalse(self.manager.remove_subtask(task.id, 2))
+        reloaded = TaskManager(self.store).get(task.id)
+        self.assertEqual(len(reloaded.subtasks), 1)
+        self.assertTrue(reloaded.subtasks[0].done)
+
+    def test_recurring_task_and_next_due_date(self) -> None:
+        from src.task_manager import next_due_date
+
+        self.assertEqual(next_due_date("2026-01-31", "monthly"), "2026-02-28")
+        self.assertEqual(next_due_date("2026-12-31", "daily"), "2027-01-01")
+        self.assertEqual(next_due_date("2026-12-01", "weekly"), "2026-12-08")
+
+        task = self.manager.add(
+            "Standup",
+            due_date="2026-12-01",
+            recurrence="weekly",
+            tags=["team"],
+        )
+        self.manager.add_subtask(task.id, "Share blockers")
+        self.manager.set_subtask_done(task.id, 1, done=True)
+        self.manager.complete(task.id)
+
+        all_tasks = self.manager.list_tasks()
+        self.assertEqual(len(all_tasks), 2)
+        follow_up = all_tasks[1]
+        self.assertFalse(follow_up.done)
+        self.assertEqual(follow_up.due_date, "2026-12-08")
+        self.assertFalse(follow_up.subtasks[0].done)
+
+    def test_duplicate_and_tag_helpers(self) -> None:
+        task = self.manager.add("Template", priority="high", tags=["core"])
+        self.manager.add_subtask(task.id, "Step one")
+        clone = self.manager.duplicate(task.id)
+        self.assertIsNotNone(clone)
+        self.assertNotEqual(clone.id, task.id)
+        self.assertEqual(clone.tags, ["core"])
+        self.assertEqual(len(clone.subtasks), 1)
+        self.assertIsNone(self.manager.duplicate(999))
+
+        self.manager.add_tag(clone.id, "Copy")
+        self.manager.remove_tag(clone.id, "CORE")
+        self.assertEqual(self.manager.get(clone.id).tags, ["copy"])
+        with self.assertRaises(ValueError):
+            self.manager.add_tag(clone.id, "   ")
+
 
 if __name__ == "__main__":
     unittest.main()
