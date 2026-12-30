@@ -417,6 +417,9 @@ def build_parser() -> argparse.ArgumentParser:
     v_del = view_actions.add_parser("delete", help="Delete a saved filter view.")
     v_del.add_argument("name", help="View name.")
 
+    comp_parser = subparsers.add_parser("completion", help="Generate shell completion scripts.")
+    comp_parser.add_argument("shell", choices=("bash", "zsh"), help="Target shell.")
+
     return parser
 
 
@@ -866,6 +869,10 @@ def _dispatch(args: argparse.Namespace, manager: TaskManager) -> int:
                 return 1
             print(f"Deleted view '{args.name.strip().lower()}'.")
             return 0
+
+    if args.command == "completion":
+        print(generate_completion(args.shell), end="")
+        return 0
 
     return 1
 
