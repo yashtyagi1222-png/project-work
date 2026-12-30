@@ -70,9 +70,16 @@ def import_json(manager: TaskManager, input_path: Path | str) -> int:
             due_date=item.get("due_date"),
             tags=item.get("tags", []),
             notes=item.get("notes", ""),
+            recurrence=item.get("recurrence"),
         )
+        for sub in item.get("subtasks", []):
+            if isinstance(sub, dict) and "title" in sub:
+                added = manager.add_subtask(task.id, sub["title"])
+                if added and sub.get("done"):
+                    manager.set_subtask_done(task.id, len(task.subtasks), done=True)
         if item.get("done"):
-            manager.complete(task.id)
+            task.done = True
+            manager._save()
         if item.get("archived"):
             manager.archive(task.id)
         count += 1
@@ -103,3 +110,28 @@ def import_csv(manager: TaskManager, input_path: Path | str) -> int:
                 manager.archive(task.id)
             count += 1
     return count
+
+
+def export_markdown(tasks: Iterable[Task], output_path: Path | str) -> int:
+    """Write tasks as a Markdown checklist file and return the exported count."""
+    items = list(tasks)
+    lines = ["# Tasks", ""]
+    for task in items:
+        mark = "x" if task.done else " "
+        meta = [task.priority]
+        if task.due_date:
+            meta.append(f"due:{task.due_date}")
+        if task.recurrence:
+            meta.append(f"every:{task.recurrence}")
+        if task.tags:
+            meta.append(" ".join(f"#{tag}" for tag in task.tags))
+        lines.append(f"- [{mark}] **#{task.id} {task.title}** ({', '.join(meta)})")
+        if task.notes:
+            lines.append(f"  - _{task.notes}_")
+        for sub in task.subtasks:
+            sub_mark = "x" if sub.done else " "
+            lines.append(f"  - [{sub_mark}] {sub.title}")
+    destination = Path(output_path)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return len(items)
