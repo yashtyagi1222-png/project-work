@@ -392,6 +392,26 @@ def build_parser() -> argparse.ArgumentParser:
     board_parser = subparsers.add_parser("board", help="Display a simple text Kanban board.")
     board_parser.add_argument("--project", default=None, help="Filter board by project name.")
 
+    view_parser = subparsers.add_parser("view", help="Manage saved filter presets.")
+    view_parser.add_argument("--file", type=Path, default=DEFAULT_VIEWS_PATH)
+    view_actions = view_parser.add_subparsers(dest="view_action", required=True)
+    v_save = view_actions.add_parser("save", help="Save a named filter view.")
+    v_save.add_argument("name", help="View name.")
+    v_save.add_argument("--pending", action="store_true")
+    v_save.add_argument("--ready", action="store_true")
+    v_save.add_argument("--archived", action="store_true")
+    v_save.add_argument("--priority", choices=VALID_PRIORITIES, default=None)
+    v_save.add_argument("--tag", default=None)
+    v_save.add_argument("--project", default=None)
+    v_save.add_argument("--sort", choices=("id", "priority", "due_date"), default="id")
+    v_save.add_argument("--due-before", default=None)
+    view_actions.add_parser("list", help="List saved filter views.")
+    v_run = view_actions.add_parser("run", help="Execute a saved filter view.")
+    v_run.add_argument("name", help="View name.")
+    v_run.add_argument("--json", action="store_true")
+    v_del = view_actions.add_parser("delete", help="Delete a saved filter view.")
+    v_del.add_argument("name", help="View name.")
+
     return parser
 
 
@@ -795,6 +815,44 @@ def _dispatch(args: argparse.Namespace, manager: TaskManager) -> int:
         done = [t for t in tasks if t.done]
         print(format_board(todo, blocked, done))
         return 0
+
+    if args.command == "view":
+        if args.view_action == "save":
+            save_view(
+                args.name,
+                pending=args.pending,
+                ready=args.ready,
+                archived=args.archived,
+                priority=args.priority,
+                tag=args.tag,
+                project=args.project,
+                sort_by=args.sort,
+                due_before=args.due_before,
+                path=args.file,
+            )
+            print(f"Saved view '{args.name.strip().lower()}'.")
+            return 0
+        if args.view_action == "list":
+            print(format_views(load_views(path=args.file)))
+            return 0
+        if args.view_action == "run":
+            preset = get_view(args.name, path=args.file)
+            tasks = manager.list_tasks(**preset)
+            if args.json:
+                print(format_json_tasks(tasks))
+                return 0
+            if not tasks:
+                print("No tasks found.")
+                return 0
+            for task in tasks:
+                print(format_task(task))
+            return 0
+        if args.view_action == "delete":
+            if not delete_view(args.name, path=args.file):
+                print(f"View '{args.name.strip().lower()}' not found.")
+                return 1
+            print(f"Deleted view '{args.name.strip().lower()}'.")
+            return 0
 
     return 1
 
