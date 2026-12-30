@@ -9,6 +9,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Optional, Sequence
 
+from src.backup import create_backup, list_backups, restore_backup
 from src.config import load_config
 from src.formatting import (
     format_json_tasks,
@@ -272,6 +273,16 @@ def build_parser() -> argparse.ArgumentParser:
     upcoming_parser.add_argument("--days", type=int, default=7, help="Lookahead window in days (default: 7).")
     upcoming_parser.add_argument("--as-of", default=None, help="Start date in YYYY-MM-DD format (default: today).")
     upcoming_parser.add_argument("--json", action="store_true", help="Output results as JSON.")
+
+    backup_parser = subparsers.add_parser("backup", help="Manage snapshot backups of the task store.")
+    backup_actions = backup_parser.add_subparsers(dest="backup_action", required=True)
+    b_create = backup_actions.add_parser("create", help="Create a backup snapshot.")
+    b_create.add_argument("--dir", type=Path, default=None, help="Backup directory.")
+    b_create.add_argument("--label", default=None, help="Optional snapshot label.")
+    b_list = backup_actions.add_parser("list", help="List available backup snapshots.")
+    b_list.add_argument("--dir", type=Path, default=None, help="Backup directory.")
+    b_restore = backup_actions.add_parser("restore", help="Restore a snapshot into the task store.")
+    b_restore.add_argument("path", type=Path, help="Backup snapshot file path.")
 
     return parser
 
@@ -561,6 +572,24 @@ def _dispatch(args: argparse.Namespace, manager: TaskManager) -> int:
         for task in tasks:
             print(format_task(task))
         return 0
+
+    if args.command == "backup":
+        if args.backup_action == "create":
+            dest = create_backup(manager.store_path, backup_dir=args.dir, label=args.label)
+            print(f"Created backup: {dest}")
+            return 0
+        if args.backup_action == "list":
+            backups = list_backups(manager.store_path, backup_dir=args.dir)
+            if not backups:
+                print("No backups found.")
+                return 0
+            for path in backups:
+                print(path)
+            return 0
+        if args.backup_action == "restore":
+            dest = restore_backup(args.path, manager.store_path)
+            print(f"Restored backup to: {dest}")
+            return 0
 
     return 1
 
