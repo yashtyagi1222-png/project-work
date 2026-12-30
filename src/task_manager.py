@@ -159,6 +159,7 @@ class TaskManager:
         priority: Optional[str] = None,
         due_date: Optional[str] = None,
         tags: Optional[Sequence[str]] = None,
+        notes: Optional[str] = None,
     ) -> Optional[Task]:
         if priority is not None and priority not in VALID_PRIORITIES:
             raise ValueError(
@@ -178,6 +179,8 @@ class TaskManager:
                     task.due_date = validated_due
                 if tags is not None:
                     task.tags = _normalize_tags(tags)
+                if notes is not None:
+                    task.notes = notes.strip()
                 self._save()
                 return task
         return None
@@ -210,7 +213,11 @@ class TaskManager:
         needle = query.strip().lower()
         if not needle:
             return []
-        return [task for task in self.tasks if needle in task.title.lower()]
+        return [
+            task
+            for task in self.tasks
+            if needle in task.title.lower() or needle in task.notes.lower()
+        ]
 
     def clear_completed(self) -> int:
         before = len(self.tasks)
