@@ -25,6 +25,17 @@ DEFAULT_STORE = Path("tasks.json")
 
 
 @dataclass
+class Subtask:
+    """Represents a checklist item belonging to a task."""
+
+    title: str
+    done: bool = False
+
+    def __post_init__(self) -> None:
+        self.title = validate_title(self.title)
+
+
+@dataclass
 class Task:
     """Represents a single task item."""
 
@@ -36,6 +47,7 @@ class Task:
     tags: List[str] = field(default_factory=list)
     notes: str = ""
     archived: bool = False
+    subtasks: List[Subtask] = field(default_factory=list)
     created_at: str = ""
 
     def __post_init__(self) -> None:
@@ -43,6 +55,10 @@ class Task:
         self.due_date = validate_due_date(self.due_date)
         self.tags = normalize_tags(self.tags)
         self.notes = self.notes.strip() if self.notes else ""
+        self.subtasks = [
+            item if isinstance(item, Subtask) else Subtask(**item)
+            for item in (self.subtasks or [])
+        ]
         if not self.created_at:
             self.created_at = datetime.now(timezone.utc).isoformat()
 
