@@ -11,6 +11,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import List, Optional, Sequence
 
+from src.queries import filter_tasks
 from src.validation import (
     VALID_PRIORITIES,
     VALID_RECURRENCES,
@@ -163,40 +164,18 @@ class TaskManager:
         ready_only: bool = False,
         project: Optional[str] = None,
     ) -> List[Task]:
-        if priority is not None:
-            validate_priority(priority)
-        validate_sort_key(sort_by)
-        cutoff = validate_due_date(due_before) if due_before is not None else None
-        target_project = normalize_project(project) if project is not None else None
-        results = list(self.tasks)
-        if not include_archived:
-            results = [task for task in results if not task.archived]
-        if not show_done:
-            results = [task for task in results if not task.done]
-        if ready_only:
-            results = [task for task in results if not task.done and not self.is_blocked(task)]
-        if priority is not None:
-            results = [task for task in results if task.priority == priority]
-        if tag is not None:
-            target = tag.strip().lower()
-            results = [task for task in results if target in task.tags]
-        if target_project is not None:
-            results = [task for task in results if task.project == target_project]
-        if cutoff is not None:
-            results = [
-                task
-                for task in results
-                if task.due_date is not None and task.due_date <= cutoff
-            ]
-        if sort_by == "priority":
-            rank = {"high": 0, "medium": 1, "low": 2}
-            return sorted(results, key=lambda task: (rank[task.priority], task.id))
-        if sort_by == "due_date":
-            return sorted(
-                results,
-                key=lambda task: (task.due_date is None, task.due_date or "", task.id),
-            )
-        return sorted(results, key=lambda task: task.id)
+        return filter_tasks(
+            self.tasks,
+            show_done=show_done,
+            priority=priority,
+            tag=tag,
+            sort_by=sort_by,
+            include_archived=include_archived,
+            due_before=due_before,
+            ready_only=ready_only,
+            project=project,
+            is_blocked=self.is_blocked,
+        )
 
     def edit(
         self,
