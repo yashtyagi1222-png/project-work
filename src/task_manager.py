@@ -75,6 +75,7 @@ class Task:
     blocked_by: List[int] = field(default_factory=list)
     project: Optional[str] = None
     created_at: str = ""
+    completed_at: Optional[str] = None
 
     def __post_init__(self) -> None:
         validate_priority(self.priority)
@@ -223,6 +224,8 @@ class TaskManager:
             if task.id == task_id:
                 was_done = task.done
                 task.done = True
+                if not was_done:
+                    task.completed_at = datetime.now(timezone.utc).isoformat()
                 if not was_done and task.recurrence:
                     next_id = max((item.id for item in self.tasks), default=0) + 1
                     follow_up = Task(
@@ -246,6 +249,7 @@ class TaskManager:
         for task in self.tasks:
             if task.id == task_id:
                 task.done = False
+                task.completed_at = None
                 self._save()
                 return task
         return None

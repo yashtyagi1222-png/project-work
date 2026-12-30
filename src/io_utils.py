@@ -27,6 +27,7 @@ CSV_FIELDS = [
     "blocked_by",
     "project",
     "created_at",
+    "completed_at",
 ]
 
 
@@ -62,6 +63,7 @@ def export_csv(tasks: Iterable[Task], output_path: Path | str) -> int:
             row["estimate_minutes"] = "" if task.estimate_minutes is None else str(task.estimate_minutes)
             row["blocked_by"] = ",".join(str(bid) for bid in task.blocked_by)
             row["project"] = task.project or ""
+            row["completed_at"] = task.completed_at or ""
             writer.writerow(row)
     return len(items)
 
