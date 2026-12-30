@@ -4,12 +4,27 @@ from __future__ import annotations
 
 import json
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import List, Optional
 
 DEFAULT_STORE = Path("tasks.json")
 VALID_PRIORITIES = ("low", "medium", "high")
+
+
+def _validate_due_date(value: Optional[str]) -> Optional[str]:
+    if value is None:
+        return None
+    cleaned = value.strip()
+    if not cleaned:
+        return None
+    try:
+        date.fromisoformat(cleaned)
+    except ValueError as exc:
+        raise ValueError(
+            f"Invalid due date '{value}'. Use YYYY-MM-DD format."
+        ) from exc
+    return cleaned
 
 
 @dataclass
@@ -20,6 +35,7 @@ class Task:
     title: str
     done: bool = False
     priority: str = "medium"
+    due_date: Optional[str] = None
     created_at: str = ""
 
     def __post_init__(self) -> None:
@@ -27,6 +43,7 @@ class Task:
             raise ValueError(
                 f"Invalid priority '{self.priority}'. Choose from: {', '.join(VALID_PRIORITIES)}."
             )
+        self.due_date = _validate_due_date(self.due_date)
         if not self.created_at:
             self.created_at = datetime.now(timezone.utc).isoformat()
 
@@ -49,12 +66,22 @@ class TaskManager:
         payload = json.dumps([asdict(task) for task in self.tasks], indent=2)
         self.store_path.write_text(payload + "\n", encoding="utf-8")
 
-    def add(self, title: str, priority: str = "medium") -> Task:
+    def add(
+        self,
+        title: str,
+        priority: str = "medium",
+        due_date: Optional[str] = None,
+    ) -> Task:
         cleaned = title.strip()
         if not cleaned:
             raise ValueError("Task title cannot be empty.")
         next_id = max((task.id for task in self.tasks), default=0) + 1
-        task = Task(id=next_id, title=cleaned, priority=priority)
+        task = Task(
+            id=next_id,
+            title=cleaned,
+            priority=priority,
+            due_date=due_date,
+        )
         self.tasks.append(task)
         self._save()
         return task
