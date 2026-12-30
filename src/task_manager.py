@@ -125,3 +125,16 @@ class TaskManager:
         if removed:
             self._save()
         return removed
+
+    def stats(self) -> dict:
+        completed = sum(1 for task in self.tasks if task.done)
+        pending = len(self.tasks) - completed
+        by_priority = {level: 0 for level in VALID_PRIORITIES}
+        for task in self.tasks:
+            by_priority[task.priority] += 1
+        return {
+            "total": len(self.tasks),
+            "completed": completed,
+            "pending": pending,
+            "by_priority": by_priority,
+        }

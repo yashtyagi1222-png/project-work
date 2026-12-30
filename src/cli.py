@@ -62,6 +62,7 @@ def build_parser() -> argparse.ArgumentParser:
     search_parser.add_argument("query", help="Text to search for in task titles.")
 
     subparsers.add_parser("clear", help="Remove all completed tasks.")
+    subparsers.add_parser("stats", help="Show task summary statistics.")
 
     return parser
 
@@ -129,6 +130,15 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.command == "clear":
         removed = manager.clear_completed()
         print(f"Cleared {removed} completed task(s).")
+        return 0
+
+    if args.command == "stats":
+        summary = manager.stats()
+        print(f"Total: {summary['total']}")
+        print(f"Completed: {summary['completed']}")
+        print(f"Pending: {summary['pending']}")
+        for level, count in summary["by_priority"].items():
+            print(f"Priority ({level}): {count}")
         return 0
 
     return 1
