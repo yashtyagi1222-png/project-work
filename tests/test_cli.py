@@ -340,6 +340,69 @@ class TestCLI(unittest.TestCase):
         code, out = self._run("template", "--file", tpl_file, "delete", "auth-flow")
         self.assertEqual(code, 0)
 
+    def test_v10_cli_commands(self) -> None:
+        import json
+
+        hist_path = str(Path(self._tmp.name) / "hist.jsonl")
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            code = main(["--store", self.store, "--history", hist_path, "add", "Core task #1", "--due", "2026-06-01", "--project", "core"])
+        self.assertEqual(code, 0)
+        self._run("add", "Blocked task", "--due", "2026-06-03", "--project", "core", "--tag", "dep")
+        self._run("block", "2", "1")
+
+        code, out = self._run("search", r"task\s+#\d+", "--regex", "--project", "core")
+        self.assertEqual(code, 0)
+        self.assertIn("Core task #1", out)
+
+        code, out = self._run("list", "--color", "always")
+        self.assertEqual(code, 0)
+        self.assertIn("\033[", out)
+
+        code, out = self._run("agenda", "--as-of", "2026-06-01", "--json")
+        self.assertEqual(code, 0)
+        self.assertEqual(len(json.loads(out)["today"]), 1)
+
+        code, out = self._run("deps", "--json")
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out)["max_depth"], 2)
+
+        code, out = self._run("board", "--project", "core")
+        self.assertEqual(code, 0)
+        self.assertIn("== BLOCKED (1) ==", out)
+
+        view_file = str(Path(self._tmp.name) / "views.json")
+        code, _ = self._run("view", "--file", view_file, "save", "ready-core", "--ready", "--project", "core")
+        self.assertEqual(code, 0)
+        code, out = self._run("view", "--file", view_file, "run", "ready-core")
+        self.assertEqual(code, 0)
+        self.assertIn("Core task #1", out)
+        self.assertNotIn("Blocked task", out)
+        code, _ = self._run("view", "--file", view_file, "delete", "ready-core")
+        self.assertEqual(code, 0)
+
+        code, out = self._run("completion", "bash")
+        self.assertEqual(code, 0)
+        self.assertIn("complete -F", out)
+
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            code = main(["--store", self.store, "--history", hist_path, "history", "--json"])
+        self.assertEqual(code, 0)
+        self.assertEqual(len(json.loads(buf.getvalue())), 1)
+
+        for ext, fmt in (("tsv", "tsv"), ("org", "org"), ("ics", "ics")):
+            out_path = Path(self._tmp.name) / f"tasks.{ext}"
+            code, _ = self._run("export", str(out_path), "--format", fmt)
+            self.assertEqual(code, 0)
+            self.assertTrue(out_path.exists())
+
+        code, out = self._run("bulk", "untag", "dep", "2")
+        self.assertEqual(code, 0)
+        code, out = self._run("bulk", "delete", "2")
+        self.assertEqual(code, 0)
+        self.assertIn("Deleted 1 task(s)", out)
+
 
 if __name__ == "__main__":
     unittest.main()
