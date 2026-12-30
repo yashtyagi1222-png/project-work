@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import calendar
 import json
 import os
 import tempfile
 from dataclasses import asdict, dataclass, field
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import List, Optional, Sequence
 
@@ -17,11 +18,27 @@ from src.validation import (
     normalize_tags,
     validate_due_date,
     validate_priority,
+    validate_recurrence,
     validate_sort_key,
     validate_title,
 )
 
 DEFAULT_STORE = Path("tasks.json")
+
+
+def next_due_date(current: Optional[str], recurrence: str) -> str:
+    """Calculate the next ISO due date for a recurring task."""
+    validate_recurrence(recurrence)
+    base = date.fromisoformat(current) if current else date.today()
+    if recurrence == "daily":
+        return (base + timedelta(days=1)).isoformat()
+    if recurrence == "weekly":
+        return (base + timedelta(weeks=1)).isoformat()
+    month = base.month + 1
+    year = base.year + (1 if month > 12 else 0)
+    month = 1 if month > 12 else month
+    last_day = calendar.monthrange(year, month)[1]
+    return date(year, month, min(base.day, last_day)).isoformat()
 
 
 @dataclass
@@ -47,6 +64,7 @@ class Task:
     tags: List[str] = field(default_factory=list)
     notes: str = ""
     archived: bool = False
+    recurrence: Optional[str] = None
     subtasks: List[Subtask] = field(default_factory=list)
     created_at: str = ""
 
@@ -55,6 +73,7 @@ class Task:
         self.due_date = validate_due_date(self.due_date)
         self.tags = normalize_tags(self.tags)
         self.notes = self.notes.strip() if self.notes else ""
+        self.recurrence = validate_recurrence(self.recurrence)
         self.subtasks = [
             item if isinstance(item, Subtask) else Subtask(**item)
             for item in (self.subtasks or [])
@@ -100,6 +119,7 @@ class TaskManager:
         due_date: Optional[str] = None,
         tags: Optional[Sequence[str]] = None,
         notes: str = "",
+        recurrence: Optional[str] = None,
     ) -> Task:
         cleaned = validate_title(title)
         next_id = max((task.id for task in self.tasks), default=0) + 1
@@ -110,6 +130,7 @@ class TaskManager:
             due_date=due_date,
             tags=list(tags) if tags else [],
             notes=notes,
+            recurrence=recurrence,
         )
         self.tasks.append(task)
         self._save()
@@ -162,10 +183,12 @@ class TaskManager:
         due_date: Optional[str] = None,
         tags: Optional[Sequence[str]] = None,
         notes: Optional[str] = None,
+        recurrence: Optional[str] = None,
     ) -> Optional[Task]:
         if priority is not None:
             validate_priority(priority)
         validated_due = validate_due_date(due_date) if due_date is not None else None
+        validated_recur = validate_recurrence(recurrence) if recurrence is not None else None
         for task in self.tasks:
             if task.id == task_id:
                 if title is not None:
@@ -178,6 +201,8 @@ class TaskManager:
                     task.tags = normalize_tags(tags)
                 if notes is not None:
                     task.notes = notes.strip()
+                if recurrence is not None:
+                    task.recurrence = validated_recur
                 self._save()
                 return task
         return None
