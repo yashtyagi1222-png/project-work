@@ -107,15 +107,32 @@ class TaskManager:
         self,
         show_done: bool = True,
         priority: Optional[str] = None,
+        tag: Optional[str] = None,
+        sort_by: str = "id",
     ) -> List[Task]:
         if priority is not None and priority not in VALID_PRIORITIES:
             raise ValueError(
                 f"Invalid priority '{priority}'. Choose from: {', '.join(VALID_PRIORITIES)}."
             )
+        if sort_by not in ("id", "priority", "due_date"):
+            raise ValueError(
+                f"Invalid sort key '{sort_by}'. Choose from: id, priority, due_date."
+            )
         results = self.tasks if show_done else [task for task in self.tasks if not task.done]
         if priority is not None:
             results = [task for task in results if task.priority == priority]
-        return list(results)
+        if tag is not None:
+            target = tag.strip().lower()
+            results = [task for task in results if target in task.tags]
+        if sort_by == "priority":
+            rank = {"high": 0, "medium": 1, "low": 2}
+            return sorted(results, key=lambda task: (rank[task.priority], task.id))
+        if sort_by == "due_date":
+            return sorted(
+                results,
+                key=lambda task: (task.due_date is None, task.due_date or "", task.id),
+            )
+        return sorted(results, key=lambda task: task.id)
 
     def edit(
         self,
