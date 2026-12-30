@@ -30,6 +30,13 @@ from src.io_utils import (
     import_json,
 )
 from src.task_manager import DEFAULT_STORE, VALID_PRIORITIES, VALID_RECURRENCES, TaskManager
+from src.templates import (
+    DEFAULT_TEMPLATES_PATH,
+    apply_template,
+    delete_template,
+    load_templates,
+    save_template,
+)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -332,6 +339,25 @@ def build_parser() -> argparse.ArgumentParser:
     bulk_tag = bulk_actions.add_parser("tag", help="Add a tag to multiple tasks.")
     bulk_tag.add_argument("tag", help="Tag name to add.")
     bulk_tag.add_argument("ids", type=int, nargs="+", help="Task IDs.")
+
+    tpl_parser = subparsers.add_parser("template", help="Manage reusable task templates.")
+    tpl_parser.add_argument(
+        "--file",
+        type=Path,
+        default=DEFAULT_TEMPLATES_PATH,
+        help=f"Templates JSON file (default: {DEFAULT_TEMPLATES_PATH}).",
+    )
+    tpl_actions = tpl_parser.add_subparsers(dest="template_action", required=True)
+    tpl_save = tpl_actions.add_parser("save", help="Save an existing task as a template.")
+    tpl_save.add_argument("name", help="Template name.")
+    tpl_save.add_argument("id", type=int, help="Source task ID.")
+    tpl_actions.add_parser("list", help="List saved templates.")
+    tpl_use = tpl_actions.add_parser("use", help="Create a task from a saved template.")
+    tpl_use.add_argument("name", help="Template name.")
+    tpl_use.add_argument("--title", default=None, help="Override task title.")
+    tpl_use.add_argument("--due", default=None, help="Optional due date in YYYY-MM-DD format.")
+    tpl_delete = tpl_actions.add_parser("delete", help="Delete a saved template.")
+    tpl_delete.add_argument("name", help="Template name.")
 
     return parser
 
@@ -670,6 +696,40 @@ def _dispatch(args: argparse.Namespace, manager: TaskManager) -> int:
         if args.bulk_action == "tag":
             ids = manager.bulk_add_tag(args.ids, args.tag)
             print(f"Tagged {len(ids)} task(s) with #{args.tag.strip().lower()}.")
+            return 0
+
+    if args.command == "template":
+        if args.template_action == "save":
+            source = manager.get(args.id)
+            if source is None:
+                print(f"Task #{args.id} not found.")
+                return 1
+            save_template(args.name, source, path=args.file)
+            print(f"Saved template '{args.name.strip().lower()}' from #{source.id}.")
+            return 0
+        if args.template_action == "list":
+            templates = load_templates(path=args.file)
+            if not templates:
+                print("No templates found.")
+                return 0
+            for name, data in sorted(templates.items()):
+                print(f"{name}: {data['title']} ({data.get('priority', 'medium')})")
+            return 0
+        if args.template_action == "use":
+            task = apply_template(
+                manager,
+                args.name,
+                title=args.title,
+                due_date=args.due,
+                path=args.file,
+            )
+            print(f"Created #{task.id} from template '{args.name.strip().lower()}': {task.title}")
+            return 0
+        if args.template_action == "delete":
+            if not delete_template(args.name, path=args.file):
+                print(f"Template '{args.name.strip().lower()}' not found.")
+                return 1
+            print(f"Deleted template '{args.name.strip().lower()}'.")
             return 0
 
     return 1
