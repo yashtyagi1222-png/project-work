@@ -17,7 +17,7 @@ from src.formatting import (
     format_task_detail,
 )
 from src.io_utils import export_csv, export_json, import_csv, import_json
-from src.task_manager import DEFAULT_STORE, VALID_PRIORITIES, TaskManager
+from src.task_manager import DEFAULT_STORE, VALID_PRIORITIES, VALID_RECURRENCES, TaskManager
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -55,6 +55,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--notes",
         default="",
         help="Optional notes or description for the task.",
+    )
+    add_parser.add_argument(
+        "--recur",
+        choices=VALID_RECURRENCES,
+        default=None,
+        help="Optional recurrence cadence (daily, weekly, monthly).",
     )
 
     list_parser = subparsers.add_parser("list", help="List tasks.")
@@ -103,7 +109,7 @@ def build_parser() -> argparse.ArgumentParser:
     delete_parser.add_argument("id", type=int, help="ID of the task to delete.")
 
     edit_parser = subparsers.add_parser(
-        "edit", help="Edit a task title, priority, due date, tags, or notes."
+        "edit", help="Edit a task title, priority, due date, tags, notes, or recurrence."
     )
     edit_parser.add_argument("id", type=int, help="ID of the task to edit.")
     edit_parser.add_argument("--title", default=None, help="New title for the task.")
@@ -129,6 +135,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--notes",
         default=None,
         help="Replace task notes (or empty string to clear).",
+    )
+    edit_parser.add_argument(
+        "--recur",
+        default=None,
+        help="Set recurrence cadence (daily, weekly, monthly, or empty string to clear).",
     )
 
     search_parser = subparsers.add_parser("search", help="Search tasks by title or notes.")
@@ -216,6 +227,7 @@ def _dispatch(args: argparse.Namespace, manager: TaskManager) -> int:
             due_date=args.due,
             tags=args.tags,
             notes=args.notes,
+            recurrence=args.recur,
         )
         print(f"Added #{task.id} ({task.priority}): {task.title}")
         return 0
@@ -262,8 +274,11 @@ def _dispatch(args: argparse.Namespace, manager: TaskManager) -> int:
             and args.due is None
             and args.tags is None
             and args.notes is None
+            and args.recur is None
         ):
-            print("Provide --title, --priority, --due, --tag, and/or --notes to update a task.")
+            print(
+                "Provide --title, --priority, --due, --tag, --notes, and/or --recur to update a task."
+            )
             return 1
         task = manager.edit(
             args.id,
@@ -272,6 +287,7 @@ def _dispatch(args: argparse.Namespace, manager: TaskManager) -> int:
             due_date=args.due,
             tags=args.tags,
             notes=args.notes,
+            recurrence=args.recur,
         )
         if task is None:
             print(f"Task #{args.id} not found.")
