@@ -120,6 +120,31 @@ class TestIOUtils(unittest.TestCase):
         with self.assertRaises(ValueError):
             import_csv(self.manager, bad_csv)
 
+    def test_project_and_blocker_roundtrip(self) -> None:
+        mgr = TaskManager(self.base / "deps_src.json")
+        a = mgr.add("Schema", project="backend")
+        b = mgr.add("Endpoint", project="backend")
+        mgr.add_blocker(b.id, a.id)
+
+        json_out = self.base / "deps.json"
+        export_json(mgr.list_tasks(), json_out)
+        from_json = TaskManager(self.base / "deps_json.json")
+        from_json.add("Unrelated")
+        import_json(from_json, json_out)
+        imported_b = [t for t in from_json.list_tasks() if t.title == "Endpoint"][0]
+        imported_a = [t for t in from_json.list_tasks() if t.title == "Schema"][0]
+        self.assertEqual(imported_b.project, "backend")
+        self.assertEqual(imported_b.blocked_by, [imported_a.id])
+
+        csv_out = self.base / "deps.csv"
+        export_csv(mgr.list_tasks(), csv_out)
+        from_csv = TaskManager(self.base / "deps_csv.json")
+        import_csv(from_csv, csv_out)
+        csv_b = [t for t in from_csv.list_tasks() if t.title == "Endpoint"][0]
+        csv_a = [t for t in from_csv.list_tasks() if t.title == "Schema"][0]
+        self.assertEqual(csv_b.project, "backend")
+        self.assertEqual(csv_b.blocked_by, [csv_a.id])
+
 
 if __name__ == "__main__":
     unittest.main()
