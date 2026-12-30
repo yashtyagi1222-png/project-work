@@ -9,8 +9,11 @@ from pathlib import Path
 from src.io_utils import (
     export_csv,
     export_html,
+    export_ics,
     export_json,
     export_markdown,
+    export_org,
+    export_tsv,
     import_csv,
     import_json,
 )
@@ -144,6 +147,25 @@ class TestIOUtils(unittest.TestCase):
         csv_a = [t for t in from_csv.list_tasks() if t.title == "Schema"][0]
         self.assertEqual(csv_b.project, "backend")
         self.assertEqual(csv_b.blocked_by, [csv_a.id])
+
+    def test_tsv_org_and_ics_exports(self) -> None:
+        tasks = self.manager.list_tasks(include_archived=True)
+        tsv_out = self.base / "tasks.tsv"
+        org_out = self.base / "tasks.org"
+        ics_out = self.base / "tasks.ics"
+
+        self.assertEqual(export_tsv(tasks, tsv_out), 2)
+        self.assertIn("\t", tsv_out.read_text(encoding="utf-8"))
+
+        self.assertEqual(export_org(tasks, org_out), 2)
+        org_text = org_out.read_text(encoding="utf-8")
+        self.assertIn("* DONE [#H] Ship v0.4.0", org_text)
+        self.assertIn("DEADLINE: <2026-12-31>", org_text)
+
+        self.assertEqual(export_ics(tasks, ics_out), 1)
+        ics_text = ics_out.read_text(encoding="utf-8")
+        self.assertIn("BEGIN:VEVENT", ics_text)
+        self.assertIn("DTSTART;VALUE=DATE:20261231", ics_text)
 
 
 if __name__ == "__main__":
