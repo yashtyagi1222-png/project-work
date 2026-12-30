@@ -430,6 +430,10 @@ def build_parser() -> argparse.ArgumentParser:
     hist_parser.add_argument("--limit", type=int, default=20, help="Maximum entries to display.")
     hist_parser.add_argument("--json", action="store_true", help="Output events as JSON.")
 
+    serve_parser = subparsers.add_parser("serve", help="Run a read-only local HTTP dashboard.")
+    serve_parser.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1).")
+    serve_parser.add_argument("--port", type=int, default=8000, help="Bind port (default: 8000).")
+
     return parser
 
 
@@ -902,6 +906,17 @@ def _dispatch(args: argparse.Namespace, manager: TaskManager) -> int:
         for entry in entries:
             tid = f"#{entry['task_id']}" if entry.get("task_id") is not None else "-"
             print(f"{entry['timestamp']} [{entry['event']}] {tid} {entry.get('detail', '')}")
+        return 0
+
+    if args.command == "serve":
+        server = make_server(manager, host=args.host, port=args.port)
+        print(f"Serving dashboard on http://{args.host}:{args.port}")
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+        finally:
+            server.server_close()
         return 0
 
     return 1
