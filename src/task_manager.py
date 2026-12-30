@@ -210,7 +210,21 @@ class TaskManager:
     def complete(self, task_id: int) -> Optional[Task]:
         for task in self.tasks:
             if task.id == task_id:
+                was_done = task.done
                 task.done = True
+                if not was_done and task.recurrence:
+                    next_id = max((item.id for item in self.tasks), default=0) + 1
+                    follow_up = Task(
+                        id=next_id,
+                        title=task.title,
+                        priority=task.priority,
+                        due_date=next_due_date(task.due_date, task.recurrence),
+                        tags=list(task.tags),
+                        notes=task.notes,
+                        recurrence=task.recurrence,
+                        subtasks=[Subtask(title=sub.title) for sub in task.subtasks],
+                    )
+                    self.tasks.append(follow_up)
                 self._save()
                 return task
         return None
