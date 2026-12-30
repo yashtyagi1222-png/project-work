@@ -17,6 +17,11 @@ def format_task(task: Task) -> str:
         extras.append("archived")
     if task.due_date:
         extras.append(f"due:{task.due_date}")
+    if task.recurrence:
+        extras.append(f"every:{task.recurrence}")
+    if task.subtasks:
+        done_count = sum(1 for sub in task.subtasks if sub.done)
+        extras.append(f"sub:{done_count}/{len(task.subtasks)}")
     if task.tags:
         extras.append(" ".join(f"#{tag}" for tag in task.tags))
     suffix = f" [{' '.join(extras)}]" if extras else ""
@@ -31,11 +36,17 @@ def format_task_detail(task: Task) -> str:
         f"Status: {'completed' if task.done else 'pending'}",
         f"Priority: {task.priority}",
         f"Due date: {task.due_date or '-'}",
+        f"Recurrence: {task.recurrence or '-'}",
         f"Tags: {', '.join(task.tags) if task.tags else '-'}",
         f"Archived: {'yes' if task.archived else 'no'}",
         f"Notes: {task.notes or '-'}",
         f"Created: {task.created_at}",
     ]
+    if task.subtasks:
+        lines.append("Subtasks:")
+        for index, sub in enumerate(task.subtasks, start=1):
+            mark = "x" if sub.done else " "
+            lines.append(f"  {index}. [{mark}] {sub.title}")
     return "\n".join(lines)
 
 
