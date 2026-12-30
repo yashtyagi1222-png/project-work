@@ -278,3 +278,32 @@ def export_org(tasks: Iterable[Task], output_path: Path | str) -> int:
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return len(items)
+
+
+def export_ics(tasks: Iterable[Task], output_path: Path | str) -> int:
+    """Write tasks with due dates as an iCalendar (.ics) file."""
+    scheduled = [task for task in tasks if task.due_date]
+    lines = [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//project-work//TaskManager//EN",
+    ]
+    for task in scheduled:
+        compact = task.due_date.replace("-", "")
+        summary = task.title.replace("\\", "\\\\").replace(",", "\\,").replace(";", "\\;")
+        status = "COMPLETED" if task.done else "NEEDS-ACTION"
+        lines.extend(
+            [
+                "BEGIN:VEVENT",
+                f"UID:task-{task.id}@project-work",
+                f"DTSTART;VALUE=DATE:{compact}",
+                f"SUMMARY:{summary}",
+                f"STATUS:{status}",
+                "END:VEVENT",
+            ]
+        )
+    lines.append("END:VCALENDAR")
+    destination = Path(output_path)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text("\r\n".join(lines) + "\r\n", encoding="utf-8")
+    return len(scheduled)
