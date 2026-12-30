@@ -214,3 +214,12 @@ class TaskManager:
             "pending": pending,
             "by_priority": by_priority,
         }
+
+    def overdue(self, as_of: Optional[str] = None) -> List[Task]:
+        cutoff = _validate_due_date(as_of) if as_of is not None else date.today().isoformat()
+        results = [
+            task
+            for task in self.tasks
+            if not task.done and task.due_date is not None and task.due_date < cutoff
+        ]
+        return sorted(results, key=lambda task: (task.due_date or "", task.id))
