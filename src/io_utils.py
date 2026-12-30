@@ -235,3 +235,46 @@ def export_html(tasks: Iterable[Task], output_path: Path | str) -> int:
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text(doc, encoding="utf-8")
     return len(items)
+
+
+def export_tsv(tasks: Iterable[Task], output_path: Path | str) -> int:
+    """Write tasks to a tab-separated values file and return the exported count."""
+    items = list(tasks)
+    destination = Path(output_path)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with destination.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=CSV_FIELDS, delimiter="\t")
+        writer.writeheader()
+        for task in items:
+            row = asdict(task)
+            row["tags"] = ",".join(task.tags)
+            row["due_date"] = task.due_date or ""
+            row["recurrence"] = task.recurrence or ""
+            row["subtasks"] = json.dumps(row["subtasks"])
+            row["estimate_minutes"] = "" if task.estimate_minutes is None else str(task.estimate_minutes)
+            row["blocked_by"] = ",".join(str(bid) for bid in task.blocked_by)
+            row["project"] = task.project or ""
+            row["completed_at"] = task.completed_at or ""
+            writer.writerow(row)
+    return len(items)
+
+
+def export_org(tasks: Iterable[Task], output_path: Path | str) -> int:
+    """Write tasks as an Emacs Org-mode outline and return the exported count."""
+    items = list(tasks)
+    lines = ["#+TITLE: Tasks", ""]
+    for task in items:
+        state = "DONE" if task.done else "TODO"
+        tags = f" :{':'.join(task.tags)}:" if task.tags else ""
+        lines.append(f"* {state} [#{task.priority[0].upper()}] {task.title}{tags}")
+        if task.due_date:
+            lines.append(f"  DEADLINE: <{task.due_date}>")
+        if task.notes:
+            lines.append(f"  {task.notes}")
+        for sub in task.subtasks:
+            mark = "X" if sub.done else " "
+            lines.append(f"  - [{mark}] {sub.title}")
+    destination = Path(output_path)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return len(items)
