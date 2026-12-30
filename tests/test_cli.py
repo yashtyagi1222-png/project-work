@@ -66,6 +66,60 @@ class TestCLI(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("--title", out)
 
+    def test_due_tags_sort_reopen_overdue_and_export_import(self) -> None:
+        self._run("add", "Late task", "--priority", "high", "--due", "2026-01-10", "--tag", "ops")
+        self._run("add", "Soon task", "--priority", "low", "--due", "2026-02-15", "--tag", "dev")
+
+        code, out = self._run("list", "--tag", "ops", "--sort", "priority")
+        self.assertEqual(code, 0)
+        self.assertIn("due:2026-01-10", out)
+        self.assertIn("#ops", out)
+        self.assertNotIn("Soon task", out)
+
+        code, out = self._run("overdue", "--as-of", "2026-03-01")
+        self.assertEqual(code, 0)
+        self.assertIn("Late task", out)
+        self.assertIn("Soon task", out)
+
+        self._run("done", "1")
+        code, out = self._run("reopen", "1")
+        self.assertEqual(code, 0)
+        self.assertIn("Reopened #1", out)
+
+        export_path = str(Path(self._tmp.name) / "out.json")
+        csv_path = str(Path(self._tmp.name) / "out.csv")
+        code, out = self._run("export", export_path)
+        self.assertEqual(code, 0)
+        self.assertIn("Exported 2 task(s)", out)
+
+        code, out = self._run("export", csv_path, "--format", "csv")
+        self.assertEqual(code, 0)
+        self.assertIn("Exported 2 task(s)", out)
+
+        other_store = str(Path(self._tmp.name) / "other.json")
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            code = main(["--store", other_store, "import", export_path])
+        self.assertEqual(code, 0)
+        self.assertIn("Imported 2 task(s)", buf.getvalue())
+
+    def test_invalid_due_date_and_corrupt_store_return_nonzero(self) -> None:
+        err = io.StringIO()
+        from contextlib import redirect_stderr
+
+        with redirect_stderr(err):
+            code = main(["--store", self.store, "add", "Bad date", "--due", "not-a-date"])
+        self.assertEqual(code, 1)
+        self.assertIn("YYYY-MM-DD", err.getvalue())
+
+        corrupt = Path(self._tmp.name) / "corrupt.json"
+        corrupt.write_text("{broken json", encoding="utf-8")
+        err = io.StringIO()
+        with redirect_stderr(err):
+            code = main(["--store", str(corrupt), "list"])
+        self.assertEqual(code, 1)
+        self.assertIn("invalid JSON", err.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()
