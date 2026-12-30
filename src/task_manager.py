@@ -11,6 +11,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import List, Optional, Sequence
 
+from src.history import record_event
 from src.queries import filter_tasks, search_tasks
 from src.validation import (
     VALID_PRIORITIES,
@@ -99,9 +100,18 @@ class Task:
 class TaskManager:
     """Manages loading, modifying, and saving tasks."""
 
-    def __init__(self, store_path: Path | str = DEFAULT_STORE) -> None:
+    def __init__(
+        self,
+        store_path: Path | str = DEFAULT_STORE,
+        history_path: Optional[Path | str] = None,
+    ) -> None:
         self.store_path = Path(store_path)
+        self.history_path = Path(history_path) if history_path is not None else None
         self.tasks: List[Task] = self._load()
+
+    def _record(self, event: str, task_id: Optional[int] = None, detail: str = "") -> None:
+        if self.history_path is not None:
+            record_event(self.history_path, event, task_id=task_id, detail=detail)
 
     def _load(self) -> List[Task]:
         if not self.store_path.exists():
@@ -152,6 +162,7 @@ class TaskManager:
         )
         self.tasks.append(task)
         self._save()
+        self._record("added", task.id, task.title)
         return task
 
     def list_tasks(
@@ -216,6 +227,7 @@ class TaskManager:
                 if project is not None:
                     task.project = validated_project
                 self._save()
+                self._record("edited", task.id, task.title)
                 return task
         return None
 
@@ -242,6 +254,7 @@ class TaskManager:
                     )
                     self.tasks.append(follow_up)
                 self._save()
+                self._record("completed", task.id, task.title)
                 return task
         return None
 
@@ -251,14 +264,17 @@ class TaskManager:
                 task.done = False
                 task.completed_at = None
                 self._save()
+                self._record("reopened", task.id, task.title)
                 return task
         return None
 
     def delete(self, task_id: int) -> bool:
         for index, task in enumerate(self.tasks):
             if task.id == task_id:
+                title = task.title
                 del self.tasks[index]
                 self._save()
+                self._record("deleted", task_id, title)
                 return True
         return False
 
@@ -286,6 +302,7 @@ class TaskManager:
             if task.id == task_id:
                 task.archived = True
                 self._save()
+                self._record("archived", task.id, task.title)
                 return task
         return None
 
