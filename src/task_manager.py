@@ -291,3 +291,29 @@ class TaskManager:
             for tag in task.tags:
                 counts[tag] = counts.get(tag, 0) + 1
         return dict(sorted(counts.items()))
+
+    def add_subtask(self, task_id: int, title: str) -> Optional[Subtask]:
+        task = self.get(task_id)
+        if task is None:
+            return None
+        subtask = Subtask(title=title)
+        task.subtasks.append(subtask)
+        self._save()
+        return subtask
+
+    def set_subtask_done(self, task_id: int, index: int, done: bool = True) -> Optional[Subtask]:
+        task = self.get(task_id)
+        if task is None or index < 1 or index > len(task.subtasks):
+            return None
+        subtask = task.subtasks[index - 1]
+        subtask.done = done
+        self._save()
+        return subtask
+
+    def remove_subtask(self, task_id: int, index: int) -> bool:
+        task = self.get(task_id)
+        if task is None or index < 1 or index > len(task.subtasks):
+            return False
+        del task.subtasks[index - 1]
+        self._save()
+        return True
