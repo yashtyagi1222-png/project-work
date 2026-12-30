@@ -6,6 +6,7 @@ import argparse
 from pathlib import Path
 from typing import Optional, Sequence
 
+from src.io_utils import export_csv, export_json, import_json
 from src.task_manager import DEFAULT_STORE, VALID_PRIORITIES, TaskManager
 
 
@@ -108,6 +109,18 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Reference date in YYYY-MM-DD format (default: today).",
     )
+
+    export_parser = subparsers.add_parser("export", help="Export tasks to JSON or CSV.")
+    export_parser.add_argument("output", type=Path, help="Destination file path.")
+    export_parser.add_argument(
+        "--format",
+        choices=("json", "csv"),
+        default="json",
+        help="Output format (default: json).",
+    )
+
+    import_parser = subparsers.add_parser("import", help="Import tasks from a JSON file.")
+    import_parser.add_argument("input", type=Path, help="Source JSON file path.")
 
     return parser
 
@@ -228,6 +241,20 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             return 0
         for task in tasks:
             print(format_task(task))
+        return 0
+
+    if args.command == "export":
+        tasks = manager.list_tasks()
+        if args.format == "csv":
+            count = export_csv(tasks, args.output)
+        else:
+            count = export_json(tasks, args.output)
+        print(f"Exported {count} task(s) to {args.output}.")
+        return 0
+
+    if args.command == "import":
+        count = import_json(manager, args.input)
+        print(f"Imported {count} task(s) from {args.input}.")
         return 0
 
     return 1
