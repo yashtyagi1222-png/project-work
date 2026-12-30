@@ -99,6 +99,16 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers.add_parser("clear", help="Remove all completed tasks.")
     subparsers.add_parser("stats", help="Show task summary statistics.")
 
+    reopen_parser = subparsers.add_parser("reopen", help="Mark a completed task as pending.")
+    reopen_parser.add_argument("id", type=int, help="ID of the task to reopen.")
+
+    overdue_parser = subparsers.add_parser("overdue", help="List overdue incomplete tasks.")
+    overdue_parser.add_argument(
+        "--as-of",
+        default=None,
+        help="Reference date in YYYY-MM-DD format (default: today).",
+    )
+
     return parser
 
 
@@ -201,6 +211,23 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print(f"Pending: {summary['pending']}")
         for level, count in summary["by_priority"].items():
             print(f"Priority ({level}): {count}")
+        return 0
+
+    if args.command == "reopen":
+        task = manager.reopen(args.id)
+        if task is None:
+            print(f"Task #{args.id} not found.")
+            return 1
+        print(f"Reopened #{task.id}: {task.title}")
+        return 0
+
+    if args.command == "overdue":
+        tasks = manager.overdue(as_of=args.as_of)
+        if not tasks:
+            print("No overdue tasks.")
+            return 0
+        for task in tasks:
+            print(format_task(task))
         return 0
 
     return 1
