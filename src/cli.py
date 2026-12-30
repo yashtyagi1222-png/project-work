@@ -53,6 +53,17 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Filter tasks by priority level.",
     )
+    list_parser.add_argument(
+        "--tag",
+        default=None,
+        help="Filter tasks by tag.",
+    )
+    list_parser.add_argument(
+        "--sort",
+        choices=("id", "priority", "due_date"),
+        default="id",
+        help="Sort tasks by id, priority, or due_date.",
+    )
 
     done_parser = subparsers.add_parser("done", help="Mark a task as complete.")
     done_parser.add_argument("id", type=int, help="ID of the task to complete.")
@@ -93,7 +104,13 @@ def build_parser() -> argparse.ArgumentParser:
 
 def format_task(task) -> str:
     status = "x" if task.done else " "
-    return f"[{status}] #{task.id} ({task.priority}): {task.title}"
+    extras = []
+    if task.due_date:
+        extras.append(f"due:{task.due_date}")
+    if task.tags:
+        extras.append(" ".join(f"#{tag}" for tag in task.tags))
+    suffix = f" [{' '.join(extras)}]" if extras else ""
+    return f"[{status}] #{task.id} ({task.priority}): {task.title}{suffix}"
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -112,7 +129,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return 0
 
     if args.command == "list":
-        tasks = manager.list_tasks(show_done=not args.pending, priority=args.priority)
+        tasks = manager.list_tasks(
+            show_done=not args.pending,
+            priority=args.priority,
+            tag=args.tag,
+            sort_by=args.sort,
+        )
         if not tasks:
             print("No tasks found.")
             return 0
