@@ -92,3 +92,15 @@ def validate_positive_int(value: int, field_name: str = "value") -> int:
     if value <= 0:
         raise ValueError(f"{field_name} must be greater than zero.")
     return value
+
+
+def normalize_project(value: Optional[str]) -> Optional[str]:
+    """Normalize an optional project/category name to lowercase trimmed text."""
+    if value is None:
+        return None
+    cleaned = value.strip().lower()
+    if not cleaned:
+        return None
+    if any(ch.isspace() for ch in cleaned):
+        raise ValueError(f"Invalid project name '{value}'. Use hyphens or underscores instead of spaces.")
+    return cleaned
