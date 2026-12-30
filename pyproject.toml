@@ -1,6 +1,6 @@
 [project]
 name = "project-work"
-version = "0.7.0"
+version = "1.0.0"
 description = "A lightweight, dependency-free command-line task manager built with Python."
 readme = "README.md"
 requires-python = ">=3.8"

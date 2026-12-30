@@ -2,6 +2,20 @@
 
 All notable changes to `project-work` are documented in this file.
 
+## [1.0.0] - 2026-12-30
+
+### Added
+- Dedicated query engine (`src/queries.py`) with filtering, sorting, and substring/regex search (`find()`).
+- Saved filter presets (`src/views.py`) and CLI `view save|list|run|delete`.
+- `completed_at` timestamp tracking on `Task`, velocity metrics (`completion_by_date`), agenda buckets (`build_agenda`), and dependency graph metrics (`dependency_summary`).
+- Append-only JSONL audit log (`src/history.py`), `TaskManager(history_path=...)`, and CLI `--history` / `history`.
+- Optional ANSI color output (`src/colors.py`, `--color auto|always|never`) respecting `NO_COLOR`.
+- Bash and Zsh completion generator (`src/completions.py`, `completion bash|zsh`).
+- Additional exporters: TSV, Emacs Org-mode, and iCalendar (`.ics`).
+- Kanban board view (`board`) and read-only local HTTP dashboard (`src/web.py`, `serve`).
+- Bulk `untag` and `delete` operations.
+- Architecture overview (`docs/ARCHITECTURE.md`) and expanded test suite (70 passing tests).
+
 ## [0.7.0] - 2026-12-30
 
 ### Added
