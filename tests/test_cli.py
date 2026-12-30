@@ -248,6 +248,53 @@ class TestCLI(unittest.TestCase):
             code = main(["--store", cfg_store, "subtask", "remove", "1", "1"])
         self.assertEqual(code, 0)
 
+    def test_time_blockers_upcoming_backup_and_html_export(self) -> None:
+        code, _ = self._run("add", "Design", "--due", "2026-12-02", "--estimate", "60")
+        self.assertEqual(code, 0)
+        code, _ = self._run("add", "Build", "--due", "2026-12-04", "--estimate", "90")
+        self.assertEqual(code, 0)
+
+        code, out = self._run("log", "1", "30")
+        self.assertEqual(code, 0)
+        self.assertIn("total: 30m", out)
+
+        code, out = self._run("block", "2", "1")
+        self.assertEqual(code, 0)
+        self.assertIn("blocked by #1", out)
+
+        code, out = self._run("list", "--ready")
+        self.assertEqual(code, 0)
+        self.assertIn("Design", out)
+        self.assertNotIn("Build", out)
+
+        code, out = self._run("unblock", "2", "1")
+        self.assertEqual(code, 0)
+
+        code, out = self._run("upcoming", "--days", "5", "--as-of", "2026-12-01")
+        self.assertEqual(code, 0)
+        self.assertIn("Design", out)
+        self.assertIn("Build", out)
+
+        bdir = str(Path(self._tmp.name) / "baks")
+        code, out = self._run("backup", "create", "--dir", bdir, "--label", "snap")
+        self.assertEqual(code, 0)
+        snap_path = out.split("Created backup: ", 1)[1].strip()
+
+        code, out = self._run("backup", "list", "--dir", bdir)
+        self.assertEqual(code, 0)
+        self.assertIn("snap", out)
+
+        self._run("delete", "2")
+        code, _ = self._run("backup", "restore", snap_path)
+        self.assertEqual(code, 0)
+        code, out = self._run("list")
+        self.assertIn("Build", out)
+
+        html_path = Path(self._tmp.name) / "tasks.html"
+        code, out = self._run("export", str(html_path), "--format", "html")
+        self.assertEqual(code, 0)
+        self.assertIn("<table>", html_path.read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()

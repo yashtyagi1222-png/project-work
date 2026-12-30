@@ -25,6 +25,9 @@ class TestFormatting(unittest.TestCase):
             notes="Double-check CLI examples",
             archived=True,
             recurrence="weekly",
+            estimate_minutes=60,
+            logged_minutes=25,
+            blocked_by=[3],
             subtasks=[Subtask(title="Intro", done=True), Subtask(title="Examples", done=False)],
             created_at="2026-12-30T00:00:00+00:00",
         )
@@ -35,12 +38,17 @@ class TestFormatting(unittest.TestCase):
         self.assertIn("archived", line)
         self.assertIn("due:2026-12-31", line)
         self.assertIn("every:weekly", line)
+        self.assertIn("time:25m/60m", line)
+        self.assertIn("blocked:#3", line)
         self.assertIn("sub:1/2", line)
         self.assertIn("#docs #release", line)
 
         detail = format_task_detail(self.task)
         self.assertIn("Status: completed", detail)
         self.assertIn("Recurrence: weekly", detail)
+        self.assertIn("Estimate: 60m", detail)
+        self.assertIn("Logged: 25m", detail)
+        self.assertIn("Blocked by: #3", detail)
         self.assertIn("Archived: yes", detail)
         self.assertIn("Notes: Double-check CLI examples", detail)
         self.assertIn("1. [x] Intro", detail)
@@ -53,10 +61,14 @@ class TestFormatting(unittest.TestCase):
                 "completed": 1,
                 "pending": 1,
                 "archived": 1,
+                "total_estimate_minutes": 120,
+                "total_logged_minutes": 45,
                 "by_priority": {"low": 0, "medium": 1, "high": 1},
             }
         )
         self.assertIn("Archived: 1", stats_text)
+        self.assertIn("Estimated: 120m", stats_text)
+        self.assertIn("Logged: 45m", stats_text)
         self.assertIn("Priority (high): 1", stats_text)
 
         self.assertEqual(format_tags({}), "No tags found.")
