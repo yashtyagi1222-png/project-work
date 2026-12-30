@@ -53,6 +53,7 @@ class Task:
     due_date: Optional[str] = None
     tags: List[str] = field(default_factory=list)
     notes: str = ""
+    archived: bool = False
     created_at: str = ""
 
     def __post_init__(self) -> None:
@@ -127,6 +128,7 @@ class TaskManager:
         priority: Optional[str] = None,
         tag: Optional[str] = None,
         sort_by: str = "id",
+        include_archived: bool = False,
     ) -> List[Task]:
         if priority is not None and priority not in VALID_PRIORITIES:
             raise ValueError(
@@ -136,7 +138,11 @@ class TaskManager:
             raise ValueError(
                 f"Invalid sort key '{sort_by}'. Choose from: id, priority, due_date."
             )
-        results = self.tasks if show_done else [task for task in self.tasks if not task.done]
+        results = list(self.tasks)
+        if not include_archived:
+            results = [task for task in results if not task.archived]
+        if not show_done:
+            results = [task for task in results if not task.done]
         if priority is not None:
             results = [task for task in results if task.priority == priority]
         if tag is not None:
@@ -219,6 +225,32 @@ class TaskManager:
             if needle in task.title.lower() or needle in task.notes.lower()
         ]
 
+    def archive(self, task_id: int) -> Optional[Task]:
+        for task in self.tasks:
+            if task.id == task_id:
+                task.archived = True
+                self._save()
+                return task
+        return None
+
+    def unarchive(self, task_id: int) -> Optional[Task]:
+        for task in self.tasks:
+            if task.id == task_id:
+                task.archived = False
+                self._save()
+                return task
+        return None
+
+    def archive_completed(self) -> int:
+        count = 0
+        for task in self.tasks:
+            if task.done and not task.archived:
+                task.archived = True
+                count += 1
+        if count:
+            self._save()
+        return count
+
     def clear_completed(self) -> int:
         before = len(self.tasks)
         self.tasks = [task for task in self.tasks if not task.done]
@@ -230,6 +262,7 @@ class TaskManager:
     def stats(self) -> dict:
         completed = sum(1 for task in self.tasks if task.done)
         pending = len(self.tasks) - completed
+        archived = sum(1 for task in self.tasks if task.archived)
         by_priority = {level: 0 for level in VALID_PRIORITIES}
         for task in self.tasks:
             by_priority[task.priority] += 1
@@ -237,6 +270,7 @@ class TaskManager:
             "total": len(self.tasks),
             "completed": completed,
             "pending": pending,
+            "archived": archived,
             "by_priority": by_priority,
         }
 
@@ -245,6 +279,9 @@ class TaskManager:
         results = [
             task
             for task in self.tasks
-            if not task.done and task.due_date is not None and task.due_date < cutoff
+            if not task.done
+            and not task.archived
+            and task.due_date is not None
+            and task.due_date < cutoff
         ]
         return sorted(results, key=lambda task: (task.due_date or "", task.id))
