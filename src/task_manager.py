@@ -535,3 +535,18 @@ class TaskManager:
             if task is not None:
                 updated_ids.append(task.id)
         return updated_ids
+
+    def bulk_remove_tag(self, task_ids: Sequence[int], tag: str) -> List[int]:
+        updated_ids: List[int] = []
+        for task_id in task_ids:
+            task = self.remove_tag(task_id, tag)
+            if task is not None:
+                updated_ids.append(task.id)
+        return updated_ids
+
+    def bulk_delete(self, task_ids: Sequence[int]) -> List[int]:
+        deleted_ids: List[int] = []
+        for task_id in task_ids:
+            if self.delete(task_id):
+                deleted_ids.append(task_id)
+        return deleted_ids
