@@ -18,7 +18,14 @@ from src.formatting import (
     format_task,
     format_task_detail,
 )
-from src.io_utils import export_csv, export_json, export_markdown, import_csv, import_json
+from src.io_utils import (
+    export_csv,
+    export_html,
+    export_json,
+    export_markdown,
+    import_csv,
+    import_json,
+)
 from src.task_manager import DEFAULT_STORE, VALID_PRIORITIES, VALID_RECURRENCES, TaskManager
 
 
@@ -190,11 +197,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     overdue_parser.add_argument("--json", action="store_true", help="Output results as JSON.")
 
-    export_parser = subparsers.add_parser("export", help="Export tasks to JSON, CSV, or Markdown.")
+    export_parser = subparsers.add_parser(
+        "export", help="Export tasks to JSON, CSV, Markdown, or HTML."
+    )
     export_parser.add_argument("output", type=Path, help="Destination file path.")
     export_parser.add_argument(
         "--format",
-        choices=("json", "csv", "md"),
+        choices=("json", "csv", "md", "html"),
         default="json",
         help="Output format (default: json).",
     )
@@ -447,6 +456,8 @@ def _dispatch(args: argparse.Namespace, manager: TaskManager) -> int:
             count = export_csv(tasks, args.output)
         elif args.format == "md":
             count = export_markdown(tasks, args.output)
+        elif args.format == "html":
+            count = export_html(tasks, args.output)
         else:
             count = export_json(tasks, args.output)
         print(f"Exported {count} task(s) to {args.output}.")
