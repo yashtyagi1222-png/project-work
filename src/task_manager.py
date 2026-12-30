@@ -111,3 +111,17 @@ class TaskManager:
                 self._save()
                 return True
         return False
+
+    def search(self, query: str) -> List[Task]:
+        needle = query.strip().lower()
+        if not needle:
+            return []
+        return [task for task in self.tasks if needle in task.title.lower()]
+
+    def clear_completed(self) -> int:
+        before = len(self.tasks)
+        self.tasks = [task for task in self.tasks if not task.done]
+        removed = before - len(self.tasks)
+        if removed:
+            self._save()
+        return removed
