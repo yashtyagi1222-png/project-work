@@ -4,7 +4,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from src.analytics import build_report
+from src.analytics import (
+    build_agenda,
+    build_report,
+    completion_by_date,
+    dependency_summary,
+)
 from src.task_manager import TaskManager
 
 
@@ -49,6 +54,31 @@ class TestAnalytics(unittest.TestCase):
         self.assertEqual(report["total_logged_minutes"], 30)
         self.assertEqual(report["by_project"]["backend"]["total"], 2)
         self.assertEqual(report["by_project"]["backend"]["completed"], 1)
+
+    def test_agenda_velocity_and_dependency_summary(self) -> None:
+        a = self.manager.add("Overdue task", due_date="2026-05-20")
+        b = self.manager.add("Today task", due_date="2026-06-01")
+        c = self.manager.add("Upcoming task", due_date="2026-06-04")
+        d = self.manager.add("Later task", due_date="2026-07-01")
+        e = self.manager.add("Unscheduled task")
+        self.manager.add_blocker(c.id, b.id)
+
+        agenda = build_agenda(self.manager, as_of="2026-06-01", days=7)
+        self.assertEqual([t.id for t in agenda["overdue"]], [a.id])
+        self.assertEqual([t.id for t in agenda["today"]], [b.id])
+        self.assertEqual([t.id for t in agenda["upcoming"]], [c.id])
+        self.assertEqual([t.id for t in agenda["later"]], [d.id])
+        self.assertEqual([t.id for t in agenda["unscheduled"]], [e.id])
+
+        deps = dependency_summary(self.manager)
+        self.assertEqual(deps["max_depth"], 2)
+        self.assertIn(b.id, deps["roots"])
+        self.assertIn(c.id, deps["leaves"])
+        self.assertEqual(deps["blocked"], [c.id])
+
+        self.manager.complete(a.id)
+        velocity = completion_by_date(self.manager)
+        self.assertEqual(sum(velocity.values()), 1)
 
 
 if __name__ == "__main__":
