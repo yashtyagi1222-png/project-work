@@ -263,7 +263,7 @@ def build_parser() -> argparse.ArgumentParser:
     export_parser.add_argument("output", type=Path, help="Destination file path.")
     export_parser.add_argument(
         "--format",
-        choices=("json", "csv", "md", "html"),
+        choices=("json", "csv", "tsv", "md", "org", "html", "ics"),
         default="json",
         help="Output format (default: json).",
     )
@@ -607,8 +607,14 @@ def _dispatch(args: argparse.Namespace, manager: TaskManager) -> int:
             count = export_csv(tasks, args.output)
         elif args.format == "md":
             count = export_markdown(tasks, args.output)
+        elif args.format == "tsv":
+            count = export_tsv(tasks, args.output)
+        elif args.format == "org":
+            count = export_org(tasks, args.output)
         elif args.format == "html":
             count = export_html(tasks, args.output)
+        elif args.format == "ics":
+            count = export_ics(tasks, args.output)
         else:
             count = export_json(tasks, args.output)
         print(f"Exported {count} task(s) to {args.output}.")
