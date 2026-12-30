@@ -139,6 +139,45 @@ class TestTaskManager(unittest.TestCase):
         overdue = self.manager.overdue(as_of="2026-06-01")
         self.assertEqual([t.id for t in overdue], [past.id])
 
+    def test_atomic_save_leaves_no_temp_files(self) -> None:
+        self.manager.add("Safe write")
+        leftovers = list(Path(self._tmp.name).glob("*.tmp"))
+        self.assertEqual(leftovers, [])
+        self.assertTrue(self.store.exists())
+
+    def test_notes_add_edit_and_search(self) -> None:
+        task = self.manager.add("Prepare demo", notes="  Include live metrics  ")
+        self.assertEqual(task.notes, "Include live metrics")
+        self.assertEqual([t.id for t in self.manager.search("metrics")], [task.id])
+        self.manager.edit(task.id, notes="Updated agenda")
+        self.assertEqual(self.manager.get(task.id).notes, "Updated agenda")
+        self.assertEqual([t.id for t in self.manager.search("agenda")], [task.id])
+
+    def test_archive_workflow_and_stats(self) -> None:
+        t1 = self.manager.add("Old task", due_date="2026-01-01")
+        t2 = self.manager.add("Active task")
+        self.manager.complete(t1.id)
+        self.assertEqual(self.manager.archive_completed(), 1)
+        self.assertEqual([t.id for t in self.manager.list_tasks()], [t2.id])
+        self.assertEqual(len(self.manager.list_tasks(include_archived=True)), 2)
+        self.assertEqual(self.manager.stats()["archived"], 1)
+        self.assertEqual(self.manager.overdue(as_of="2026-06-01"), [])
+        self.assertIsNotNone(self.manager.unarchive(t1.id))
+        self.assertEqual(len(self.manager.list_tasks()), 2)
+
+    def test_due_before_and_tag_counts(self) -> None:
+        self.manager.add("Early", due_date="2026-03-01", tags=["work", "urgent"])
+        self.manager.add("Late", due_date="2026-09-01", tags=["work"])
+        archived = self.manager.add("Hidden", due_date="2026-02-01", tags=["old"])
+        self.manager.archive(archived.id)
+        due_soon = self.manager.list_tasks(due_before="2026-04-01")
+        self.assertEqual([t.title for t in due_soon], ["Early"])
+        self.assertEqual(self.manager.tag_counts(), {"urgent": 1, "work": 2})
+        self.assertEqual(
+            self.manager.tag_counts(include_archived=True),
+            {"old": 1, "urgent": 1, "work": 2},
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
