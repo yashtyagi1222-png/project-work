@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from src.io_utils import export_csv, export_json, import_csv, import_json
+from src.io_utils import export_csv, export_json, export_markdown, import_csv, import_json
 from src.task_manager import TaskManager
 
 
@@ -61,6 +61,27 @@ class TestIOUtils(unittest.TestCase):
         restored = target.list_tasks(include_archived=True)
         self.assertTrue(restored[0].archived)
         self.assertEqual(restored[0].notes, "Final check")
+
+    def test_export_markdown_and_import_subtasks_recurrence(self) -> None:
+        rec = self.manager.add("Weekly sync", due_date="2026-12-01", recurrence="weekly")
+        self.manager.add_subtask(rec.id, "Prepare agenda")
+        self.manager.set_subtask_done(rec.id, 1, done=True)
+
+        md_out = self.base / "tasks.md"
+        count = export_markdown(self.manager.list_tasks(), md_out)
+        self.assertEqual(count, 2)
+        content = md_out.read_text(encoding="utf-8")
+        self.assertIn("every:weekly", content)
+        self.assertIn("[x] Prepare agenda", content)
+
+        json_out = self.base / "rec.json"
+        export_json([rec], json_out)
+        target = TaskManager(self.base / "rec_restored.json")
+        import_json(target, json_out)
+        restored = target.list_tasks()[0]
+        self.assertEqual(restored.recurrence, "weekly")
+        self.assertEqual(len(restored.subtasks), 1)
+        self.assertTrue(restored.subtasks[0].done)
 
     def test_import_rejects_invalid_shape(self) -> None:
         bad = self.base / "bad.json"

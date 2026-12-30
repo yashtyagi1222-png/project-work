@@ -19,6 +19,8 @@ CSV_FIELDS = [
     "tags",
     "notes",
     "archived",
+    "recurrence",
+    "subtasks",
     "created_at",
 ]
 
@@ -50,6 +52,8 @@ def export_csv(tasks: Iterable[Task], output_path: Path | str) -> int:
             row = asdict(task)
             row["tags"] = ",".join(task.tags)
             row["due_date"] = task.due_date or ""
+            row["recurrence"] = task.recurrence or ""
+            row["subtasks"] = json.dumps(row["subtasks"])
             writer.writerow(row)
     return len(items)
 
@@ -97,15 +101,24 @@ def import_csv(manager: TaskManager, input_path: Path | str) -> int:
         for row in reader:
             raw_tags = row.get("tags") or ""
             tags = [part.strip() for part in raw_tags.split(",") if part.strip()]
+            raw_subs = (row.get("subtasks") or "").strip()
+            subtasks = json.loads(raw_subs) if raw_subs else []
             task = manager.add(
                 title=row["title"],
                 priority=(row.get("priority") or "medium").strip().lower(),
                 due_date=row.get("due_date") or None,
                 tags=tags,
                 notes=row.get("notes") or "",
+                recurrence=row.get("recurrence") or None,
             )
+            for sub in subtasks:
+                if isinstance(sub, dict) and "title" in sub:
+                    added = manager.add_subtask(task.id, sub["title"])
+                    if added and sub.get("done"):
+                        manager.set_subtask_done(task.id, len(task.subtasks), done=True)
             if _parse_bool(row.get("done", "")):
-                manager.complete(task.id)
+                task.done = True
+                manager._save()
             if _parse_bool(row.get("archived", "")):
                 manager.archive(task.id)
             count += 1
