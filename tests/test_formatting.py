@@ -5,6 +5,8 @@ import unittest
 
 from src.formatting import (
     format_json_tasks,
+    format_projects,
+    format_report,
     format_stats,
     format_tags,
     format_task,
@@ -28,6 +30,7 @@ class TestFormatting(unittest.TestCase):
             estimate_minutes=60,
             logged_minutes=25,
             blocked_by=[3],
+            project="backend",
             subtasks=[Subtask(title="Intro", done=True), Subtask(title="Examples", done=False)],
             created_at="2026-12-30T00:00:00+00:00",
         )
@@ -36,6 +39,7 @@ class TestFormatting(unittest.TestCase):
         line = format_task(self.task)
         self.assertIn("[x] #1 (high): Write docs", line)
         self.assertIn("archived", line)
+        self.assertIn("@backend", line)
         self.assertIn("due:2026-12-31", line)
         self.assertIn("every:weekly", line)
         self.assertIn("time:25m/60m", line)
@@ -45,6 +49,7 @@ class TestFormatting(unittest.TestCase):
 
         detail = format_task_detail(self.task)
         self.assertIn("Status: completed", detail)
+        self.assertIn("Project: backend", detail)
         self.assertIn("Recurrence: weekly", detail)
         self.assertIn("Estimate: 60m", detail)
         self.assertIn("Logged: 25m", detail)
@@ -73,6 +78,25 @@ class TestFormatting(unittest.TestCase):
 
         self.assertEqual(format_tags({}), "No tags found.")
         self.assertEqual(format_tags({"cli": 2}), "#cli: 2")
+        self.assertEqual(format_projects({}), "No projects found.")
+        self.assertEqual(format_projects({"backend": 3}), "@backend: 3")
+
+        report_text = format_report(
+            {
+                "total": 2,
+                "completed": 1,
+                "pending": 1,
+                "archived": 0,
+                "blocked": 0,
+                "overdue": 1,
+                "completion_rate_pct": 50.0,
+                "total_estimate_minutes": 60,
+                "total_logged_minutes": 30,
+                "by_project": {"backend": {"total": 2, "completed": 1, "pending": 1}},
+            }
+        )
+        self.assertIn("50.0% complete", report_text)
+        self.assertIn("backend: 1/2 completed", report_text)
 
         parsed = json.loads(format_json_tasks([self.task]))
         self.assertEqual(parsed[0]["title"], "Write docs")

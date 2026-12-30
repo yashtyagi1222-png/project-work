@@ -295,6 +295,51 @@ class TestCLI(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("<table>", html_path.read_text(encoding="utf-8"))
 
+    def test_project_report_bulk_and_templates(self) -> None:
+        import json
+
+        self._run("add", "Auth", "--project", "backend", "--due", "2026-01-05")
+        self._run("add", "Dashboard", "--project", "frontend")
+
+        code, out = self._run("list", "--project", "backend")
+        self.assertEqual(code, 0)
+        self.assertIn("@backend", out)
+        self.assertNotIn("Dashboard", out)
+
+        code, out = self._run("projects")
+        self.assertEqual(code, 0)
+        self.assertIn("@backend: 1", out)
+        self.assertIn("@frontend: 1", out)
+
+        code, out = self._run("bulk", "tag", "sprint1", "1", "2")
+        self.assertEqual(code, 0)
+        self.assertIn("Tagged 2 task(s)", out)
+
+        code, out = self._run("bulk", "done", "1", "2")
+        self.assertEqual(code, 0)
+        self.assertIn("Completed 2 task(s)", out)
+
+        code, out = self._run("report", "--as-of", "2026-06-01", "--json")
+        self.assertEqual(code, 0)
+        parsed = json.loads(out)
+        self.assertEqual(parsed["completion_rate_pct"], 100.0)
+
+        code, out = self._run("bulk", "archive", "2")
+        self.assertEqual(code, 0)
+        self.assertIn("Archived 1 task(s)", out)
+
+        tpl_file = str(Path(self._tmp.name) / "tpl.json")
+        code, out = self._run("template", "--file", tpl_file, "save", "auth-flow", "1")
+        self.assertEqual(code, 0)
+        code, out = self._run("template", "--file", tpl_file, "list")
+        self.assertEqual(code, 0)
+        self.assertIn("auth-flow", out)
+        code, out = self._run("template", "--file", tpl_file, "use", "auth-flow", "--title", "OAuth")
+        self.assertEqual(code, 0)
+        self.assertIn("OAuth", out)
+        code, out = self._run("template", "--file", tpl_file, "delete", "auth-flow")
+        self.assertEqual(code, 0)
+
 
 if __name__ == "__main__":
     unittest.main()
