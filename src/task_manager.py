@@ -308,6 +308,8 @@ class TaskManager:
         completed = sum(1 for task in self.tasks if task.done)
         pending = len(self.tasks) - completed
         archived = sum(1 for task in self.tasks if task.archived)
+        total_estimate = sum(task.estimate_minutes or 0 for task in self.tasks)
+        total_logged = sum(task.logged_minutes for task in self.tasks)
         by_priority = {level: 0 for level in VALID_PRIORITIES}
         for task in self.tasks:
             by_priority[task.priority] += 1
@@ -316,6 +318,8 @@ class TaskManager:
             "completed": completed,
             "pending": pending,
             "archived": archived,
+            "total_estimate_minutes": total_estimate,
+            "total_logged_minutes": total_logged,
             "by_priority": by_priority,
         }
 
@@ -386,6 +390,7 @@ class TaskManager:
             notes=source.notes,
             recurrence=source.recurrence,
             subtasks=[Subtask(title=sub.title) for sub in source.subtasks],
+            estimate_minutes=source.estimate_minutes,
         )
         self.tasks.append(clone)
         self._save()
@@ -411,4 +416,13 @@ class TaskManager:
         if cleaned in task.tags:
             task.tags.remove(cleaned)
             self._save()
+        return task
+
+    def log_time(self, task_id: int, minutes: int) -> Optional[Task]:
+        validate_positive_int(minutes, "minutes")
+        task = self.get(task_id)
+        if task is None:
+            return None
+        task.logged_minutes += minutes
+        self._save()
         return task
