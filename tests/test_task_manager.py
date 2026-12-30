@@ -288,6 +288,33 @@ class TestTaskManager(unittest.TestCase):
         self.assertEqual(self.manager.bulk_archive([t1.id, t2.id]), [t1.id, t2.id])
         self.assertEqual(self.manager.project_counts(), {"backend": 1})
 
+    def test_find_completed_at_bulk_untag_delete_and_history(self) -> None:
+        from src.history import read_history
+
+        hist_path = Path(self._tmp.name) / "audit.jsonl"
+        mgr = TaskManager(Path(self._tmp.name) / "hist_tasks.json", history_path=hist_path)
+        t1 = mgr.add("Release v1.0", tags=["rel"], project="core")
+        t2 = mgr.add("Fix typo #7", tags=["rel"], project="docs")
+
+        self.assertEqual([t.id for t in mgr.find(r"typo\s+#\d+", use_regex=True)], [t2.id])
+        self.assertEqual([t.id for t in mgr.find("release", project="core")], [t1.id])
+
+        mgr.complete(t1.id)
+        self.assertIsNotNone(mgr.get(t1.id).completed_at)
+        mgr.reopen(t1.id)
+        self.assertIsNone(mgr.get(t1.id).completed_at)
+
+        self.assertEqual(mgr.bulk_remove_tag([t1.id, t2.id], "rel"), [t1.id, t2.id])
+        self.assertEqual(mgr.get(t1.id).tags, [])
+        self.assertEqual(mgr.bulk_delete([t2.id, 999]), [t2.id])
+        self.assertEqual(len(mgr.list_tasks()), 1)
+
+        events = [e["event"] for e in read_history(hist_path)]
+        self.assertIn("added", events)
+        self.assertIn("completed", events)
+        self.assertIn("reopened", events)
+        self.assertIn("deleted", events)
+
 
 if __name__ == "__main__":
     unittest.main()
