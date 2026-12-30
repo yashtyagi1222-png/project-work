@@ -8,6 +8,13 @@ import sys
 from pathlib import Path
 from typing import Optional, Sequence
 
+from src.formatting import (
+    format_json_tasks,
+    format_stats,
+    format_tags,
+    format_task,
+    format_task_detail,
+)
 from src.io_utils import export_csv, export_json, import_json
 from src.task_manager import DEFAULT_STORE, VALID_PRIORITIES, TaskManager
 
@@ -67,6 +74,11 @@ def build_parser() -> argparse.ArgumentParser:
         default="id",
         help="Sort tasks by id, priority, or due_date.",
     )
+    list_parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Output results as JSON.",
+    )
 
     done_parser = subparsers.add_parser("done", help="Mark a task as complete.")
     done_parser.add_argument("id", type=int, help="ID of the task to complete.")
@@ -96,11 +108,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="Replace task tags (repeatable).",
     )
 
-    search_parser = subparsers.add_parser("search", help="Search tasks by title.")
-    search_parser.add_argument("query", help="Text to search for in task titles.")
+    search_parser = subparsers.add_parser("search", help="Search tasks by title or notes.")
+    search_parser.add_argument("query", help="Text to search for in task titles or notes.")
+    search_parser.add_argument("--json", action="store_true", help="Output results as JSON.")
 
     subparsers.add_parser("clear", help="Remove all completed tasks.")
-    subparsers.add_parser("stats", help="Show task summary statistics.")
+    stats_parser = subparsers.add_parser("stats", help="Show task summary statistics.")
+    stats_parser.add_argument("--json", action="store_true", help="Output statistics as JSON.")
 
     reopen_parser = subparsers.add_parser("reopen", help="Mark a completed task as pending.")
     reopen_parser.add_argument("id", type=int, help="ID of the task to reopen.")
@@ -111,6 +125,7 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Reference date in YYYY-MM-DD format (default: today).",
     )
+    overdue_parser.add_argument("--json", action="store_true", help="Output results as JSON.")
 
     export_parser = subparsers.add_parser("export", help="Export tasks to JSON or CSV.")
     export_parser.add_argument("output", type=Path, help="Destination file path.")
@@ -125,17 +140,6 @@ def build_parser() -> argparse.ArgumentParser:
     import_parser.add_argument("input", type=Path, help="Source JSON file path.")
 
     return parser
-
-
-def format_task(task) -> str:
-    status = "x" if task.done else " "
-    extras = []
-    if task.due_date:
-        extras.append(f"due:{task.due_date}")
-    if task.tags:
-        extras.append(" ".join(f"#{tag}" for tag in task.tags))
-    suffix = f" [{' '.join(extras)}]" if extras else ""
-    return f"[{status}] #{task.id} ({task.priority}): {task.title}{suffix}"
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -171,6 +175,9 @@ def _dispatch(args: argparse.Namespace, manager: TaskManager) -> int:
             tag=args.tag,
             sort_by=args.sort,
         )
+        if args.json:
+            print(format_json_tasks(tasks))
+            return 0
         if not tasks:
             print("No tasks found.")
             return 0
@@ -218,6 +225,9 @@ def _dispatch(args: argparse.Namespace, manager: TaskManager) -> int:
 
     if args.command == "search":
         matches = manager.search(args.query)
+        if args.json:
+            print(format_json_tasks(matches))
+            return 0
         if not matches:
             print("No matching tasks found.")
             return 0
@@ -232,11 +242,10 @@ def _dispatch(args: argparse.Namespace, manager: TaskManager) -> int:
 
     if args.command == "stats":
         summary = manager.stats()
-        print(f"Total: {summary['total']}")
-        print(f"Completed: {summary['completed']}")
-        print(f"Pending: {summary['pending']}")
-        for level, count in summary["by_priority"].items():
-            print(f"Priority ({level}): {count}")
+        if args.json:
+            print(json.dumps(summary, indent=2))
+            return 0
+        print(format_stats(summary))
         return 0
 
     if args.command == "reopen":
@@ -249,6 +258,9 @@ def _dispatch(args: argparse.Namespace, manager: TaskManager) -> int:
 
     if args.command == "overdue":
         tasks = manager.overdue(as_of=args.as_of)
+        if args.json:
+            print(format_json_tasks(tasks))
+            return 0
         if not tasks:
             print("No overdue tasks.")
             return 0
