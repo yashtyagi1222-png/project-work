@@ -48,6 +48,21 @@ def build_parser() -> argparse.ArgumentParser:
     delete_parser = subparsers.add_parser("delete", help="Delete a task.")
     delete_parser.add_argument("id", type=int, help="ID of the task to delete.")
 
+    edit_parser = subparsers.add_parser("edit", help="Edit a task title or priority.")
+    edit_parser.add_argument("id", type=int, help="ID of the task to edit.")
+    edit_parser.add_argument("--title", default=None, help="New title for the task.")
+    edit_parser.add_argument(
+        "--priority",
+        choices=VALID_PRIORITIES,
+        default=None,
+        help="New priority level for the task.",
+    )
+
+    search_parser = subparsers.add_parser("search", help="Search tasks by title.")
+    search_parser.add_argument("query", help="Text to search for in task titles.")
+
+    subparsers.add_parser("clear", help="Remove all completed tasks.")
+
     return parser
 
 
@@ -89,6 +104,31 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             print(f"Task #{args.id} not found.")
             return 1
         print(f"Deleted #{args.id}.")
+        return 0
+
+    if args.command == "edit":
+        if args.title is None and args.priority is None:
+            print("Provide --title and/or --priority to update a task.")
+            return 1
+        task = manager.edit(args.id, title=args.title, priority=args.priority)
+        if task is None:
+            print(f"Task #{args.id} not found.")
+            return 1
+        print(f"Updated #{task.id} ({task.priority}): {task.title}")
+        return 0
+
+    if args.command == "search":
+        matches = manager.search(args.query)
+        if not matches:
+            print("No matching tasks found.")
+            return 0
+        for task in matches:
+            print(format_task(task))
+        return 0
+
+    if args.command == "clear":
+        removed = manager.clear_completed()
+        print(f"Cleared {removed} completed task(s).")
         return 0
 
     return 1
