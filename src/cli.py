@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import json
+import sys
 from pathlib import Path
 from typing import Optional, Sequence
 
@@ -139,7 +141,18 @@ def format_task(task) -> str:
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    manager = TaskManager(args.store)
+    try:
+        manager = TaskManager(args.store)
+        return _dispatch(args, manager)
+    except json.JSONDecodeError as exc:
+        print(f"Error: invalid JSON file ({exc.msg}).", file=sys.stderr)
+        return 1
+    except (ValueError, FileNotFoundError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+
+def _dispatch(args: argparse.Namespace, manager: TaskManager) -> int:
 
     if args.command == "add":
         task = manager.add(
