@@ -360,6 +360,11 @@ def build_parser() -> argparse.ArgumentParser:
     bulk_tag = bulk_actions.add_parser("tag", help="Add a tag to multiple tasks.")
     bulk_tag.add_argument("tag", help="Tag name to add.")
     bulk_tag.add_argument("ids", type=int, nargs="+", help="Task IDs.")
+    bulk_untag = bulk_actions.add_parser("untag", help="Remove a tag from multiple tasks.")
+    bulk_untag.add_argument("tag", help="Tag name to remove.")
+    bulk_untag.add_argument("ids", type=int, nargs="+", help="Task IDs.")
+    bulk_delete = bulk_actions.add_parser("delete", help="Delete multiple tasks.")
+    bulk_delete.add_argument("ids", type=int, nargs="+", help="Task IDs.")
 
     tpl_parser = subparsers.add_parser("template", help="Manage reusable task templates.")
     tpl_parser.add_argument(
@@ -755,6 +760,14 @@ def _dispatch(args: argparse.Namespace, manager: TaskManager) -> int:
         if args.bulk_action == "tag":
             ids = manager.bulk_add_tag(args.ids, args.tag)
             print(f"Tagged {len(ids)} task(s) with #{args.tag.strip().lower()}.")
+            return 0
+        if args.bulk_action == "untag":
+            ids = manager.bulk_remove_tag(args.ids, args.tag)
+            print(f"Removed #{args.tag.strip().lower()} from {len(ids)} task(s).")
+            return 0
+        if args.bulk_action == "delete":
+            ids = manager.bulk_delete(args.ids)
+            print(f"Deleted {len(ids)} task(s): {', '.join(f'#{i}' for i in ids) or '-'}")
             return 0
 
     if args.command == "template":
