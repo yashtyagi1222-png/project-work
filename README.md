@@ -11,15 +11,19 @@ project-work/
 ├── docs/
 │   └── CLI_REFERENCE.md  # Full command and config reference
 ├── src/
+│   ├── __init__.py       # Package metadata and version
+│   ├── __main__.py       # `python3 -m src` entry point
 │   ├── validation.py     # Field validation and tag normalization helpers
 │   ├── config.py         # Optional taskrc.json configuration loader
-│   ├── task_manager.py   # Core task storage, subtasks, recurrence, and ops
+│   ├── backup.py         # Snapshot backup and restore utilities
+│   ├── task_manager.py   # Core task storage, subtasks, recurrence, deps, time
 │   ├── formatting.py     # Text and JSON output formatters
-│   ├── io_utils.py       # JSON/CSV/Markdown export and JSON/CSV import
+│   ├── io_utils.py       # JSON/CSV/Markdown/HTML export and JSON/CSV import
 │   └── cli.py            # Command-line interface
 ├── tests/
 │   ├── test_validation.py
 │   ├── test_config.py
+│   ├── test_backup.py
 │   ├── test_task_manager.py
 │   ├── test_formatting.py
 │   ├── test_io_utils.py
@@ -40,23 +44,19 @@ project-work/
 ## Usage
 
 ```bash
-# Add a recurring task (with optional priority, due date, tags, and notes)
-python3 -m src.cli add "Weekly review" --priority high --due 2026-12-01 --recur weekly --tag work
+# Add tasks with time estimates and dependencies
+python3 -m src add "Design API" --due 2026-12-02 --estimate 60
+python3 -m src add "Build client" --due 2026-12-05 --estimate 90
+python3 -m src block 2 1
 
-# Manage checklist subtasks on a task
-python3 -m src.cli subtask add 1 "Collect metrics"
-python3 -m src.cli subtask done 1 1
+# Log time and show only unblocked tasks or upcoming deadlines
+python3 -m src log 1 30
+python3 -m src list --ready
+python3 -m src upcoming --days 7
 
-# Add/remove tags individually or duplicate a task
-python3 -m src.cli tag add 1 planning
-python3 -m src.cli dup 1
-
-# Export tasks to JSON, CSV, or Markdown
-python3 -m src.cli export tasks.md --format md
-python3 -m src.cli export tasks.csv --format csv
-
-# Load defaults from a custom JSON config file
-python3 -m src.cli --config taskrc.json list --pending --sort due_date
+# Manage backups and export HTML/Markdown/CSV/JSON reports
+python3 -m src backup create --label before-cleanup
+python3 -m src export report.html --format html
 ```
 
 See `docs/CLI_REFERENCE.md` for every command, flag, and config option.
@@ -69,4 +69,4 @@ python3 -m unittest discover -s tests -v
 
 ## Status
 
-`v0.5.0` is available with shared validation helpers, subtasks, recurring tasks, task duplication, per-tag commands, Markdown export, optional config defaults, and 41 automated tests. See `CHANGELOG.md` for details.
+`v0.6.0` is available with `python3 -m src`, time tracking, task dependencies (`block`/`unblock`/`--ready`), `upcoming` deadlines, snapshot backups, HTML report export, a Python 3.10–3.12 CI matrix, and 47 automated tests. See `CHANGELOG.md` for details.

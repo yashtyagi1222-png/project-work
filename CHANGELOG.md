@@ -2,6 +2,17 @@
 
 All notable changes to `project-work` are documented in this file.
 
+## [0.6.0] - 2026-12-30
+
+### Added
+- Package metadata (`src/__init__.py`) and `python3 -m src` entry point (`src/__main__.py`).
+- Time tracking (`estimate_minutes`, `logged_minutes`, `--estimate`, `log` command, and totals in `stats`).
+- Task dependencies (`blocked_by`, `block`, `unblock`, and `--ready` filter on `list`).
+- Upcoming deadlines helper (`due_soon`) and CLI `upcoming` command.
+- Snapshot backup and restore module (`src/backup.py`) and CLI `backup create|list|restore` commands.
+- Standalone escaped HTML report export (`export_html`, `export --format html`).
+- Python 3.10–3.12 test matrix in GitHub Actions and expanded test suite (47 passing tests).
+
 ## [0.5.0] - 2026-12-30
 
 ### Added

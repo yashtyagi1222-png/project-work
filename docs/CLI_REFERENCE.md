@@ -1,6 +1,6 @@
 # CLI Reference
 
-Run commands using `python3 -m src.cli [global options] <command> [args]`.
+Run commands using `python3 -m src [global options] <command> [args]` (or `python3 -m src.cli`).
 
 ## Global Options
 
@@ -21,10 +21,13 @@ Run commands using `python3 -m src.cli [global options] <command> [args]`.
 
 ## Commands
 
-- `add <title> [--priority low|medium|high] [--due YYYY-MM-DD] [--tag TAG]... [--notes TEXT] [--recur daily|weekly|monthly]`
-- `list [--pending] [--priority LEVEL] [--tag TAG] [--due-before YYYY-MM-DD] [--sort id|priority|due_date] [--archived] [--json]`
+- `add <title> [--priority low|medium|high] [--due YYYY-MM-DD] [--tag TAG]... [--notes TEXT] [--recur daily|weekly|monthly] [--estimate MINUTES]`
+- `list [--pending] [--ready] [--priority LEVEL] [--tag TAG] [--due-before YYYY-MM-DD] [--sort id|priority|due_date] [--archived] [--json]`
 - `show <id> [--json]`
-- `edit <id> [--title TEXT] [--priority LEVEL] [--due YYYY-MM-DD|""] [--tag TAG]... [--notes TEXT] [--recur CADENCE|""]`
+- `edit <id> [--title TEXT] [--priority LEVEL] [--due YYYY-MM-DD|""] [--tag TAG]... [--notes TEXT] [--recur CADENCE|""] [--estimate MINUTES]`
+- `log <id> <minutes>`
+- `block <id> <blocker_id>`
+- `unblock <id> <blocker_id>`
 - `done <id>` (recurring tasks automatically schedule their next pending occurrence)
 - `reopen <id>`
 - `delete <id>`
@@ -36,8 +39,12 @@ Run commands using `python3 -m src.cli [global options] <command> [args]`.
 - `tags [--archived]`
 - `archive [id] [--completed]`
 - `unarchive <id>`
+- `upcoming [--days N] [--as-of YYYY-MM-DD] [--json]`
 - `overdue [--as-of YYYY-MM-DD] [--json]`
+- `backup create [--dir DIR] [--label NAME]`
+- `backup list [--dir DIR]`
+- `backup restore <path>`
 - `stats [--json]`
 - `clear`
-- `export <output> [--format json|csv|md]`
+- `export <output> [--format json|csv|md|html]`
 - `import <input> [--format json|csv]`
