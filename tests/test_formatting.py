@@ -1,0 +1,63 @@
+"""Unit tests for output formatting helpers."""
+
+import json
+import unittest
+
+from src.formatting import (
+    format_json_tasks,
+    format_stats,
+    format_tags,
+    format_task,
+    format_task_detail,
+)
+from src.task_manager import Task
+
+
+class TestFormatting(unittest.TestCase):
+    def setUp(self) -> None:
+        self.task = Task(
+            id=1,
+            title="Write docs",
+            done=True,
+            priority="high",
+            due_date="2026-12-31",
+            tags=["docs", "release"],
+            notes="Double-check CLI examples",
+            archived=True,
+            created_at="2026-12-30T00:00:00+00:00",
+        )
+
+    def test_format_task_and_detail(self) -> None:
+        line = format_task(self.task)
+        self.assertIn("[x] #1 (high): Write docs", line)
+        self.assertIn("archived", line)
+        self.assertIn("due:2026-12-31", line)
+        self.assertIn("#docs #release", line)
+
+        detail = format_task_detail(self.task)
+        self.assertIn("Status: completed", detail)
+        self.assertIn("Archived: yes", detail)
+        self.assertIn("Notes: Double-check CLI examples", detail)
+
+    def test_format_stats_tags_and_json(self) -> None:
+        stats_text = format_stats(
+            {
+                "total": 2,
+                "completed": 1,
+                "pending": 1,
+                "archived": 1,
+                "by_priority": {"low": 0, "medium": 1, "high": 1},
+            }
+        )
+        self.assertIn("Archived: 1", stats_text)
+        self.assertIn("Priority (high): 1", stats_text)
+
+        self.assertEqual(format_tags({}), "No tags found.")
+        self.assertEqual(format_tags({"cli": 2}), "#cli: 2")
+
+        parsed = json.loads(format_json_tasks([self.task]))
+        self.assertEqual(parsed[0]["title"], "Write docs")
+
+
+if __name__ == "__main__":
+    unittest.main()

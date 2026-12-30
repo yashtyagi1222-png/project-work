@@ -120,6 +120,74 @@ class TestCLI(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("invalid JSON", err.getvalue())
 
+    def test_notes_due_before_archive_tags_show_json_and_csv_import(self) -> None:
+        import json
+
+        self._run(
+            "add",
+            "Draft proposal",
+            "--priority",
+            "high",
+            "--due",
+            "2026-04-10",
+            "--tag",
+            "biz",
+            "--notes",
+            "Include pricing table",
+        )
+        self._run(
+            "add",
+            "Later task",
+            "--due",
+            "2026-10-01",
+            "--tag",
+            "ops",
+        )
+
+        code, out = self._run("list", "--due-before", "2026-05-01", "--json")
+        self.assertEqual(code, 0)
+        parsed = json.loads(out)
+        self.assertEqual(len(parsed), 1)
+        self.assertEqual(parsed[0]["notes"], "Include pricing table")
+
+        code, out = self._run("show", "1")
+        self.assertEqual(code, 0)
+        self.assertIn("Notes: Include pricing table", out)
+
+        code, out = self._run("show", "1", "--json")
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out)["id"], 1)
+
+        code, out = self._run("tags")
+        self.assertEqual(code, 0)
+        self.assertIn("#biz: 1", out)
+
+        self._run("done", "1")
+        code, out = self._run("archive", "--completed")
+        self.assertEqual(code, 0)
+        self.assertIn("Archived 1 completed task(s).", out)
+
+        code, out = self._run("list", "--archived")
+        self.assertEqual(code, 0)
+        self.assertIn("archived", out)
+
+        code, out = self._run("unarchive", "1")
+        self.assertEqual(code, 0)
+        self.assertIn("Restored #1", out)
+
+        code, out = self._run("stats", "--json")
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out)["archived"], 0)
+
+        csv_path = str(Path(self._tmp.name) / "tasks.csv")
+        self._run("export", csv_path, "--format", "csv")
+        other_store = str(Path(self._tmp.name) / "imported.json")
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            code = main(["--store", other_store, "import", csv_path, "--format", "csv"])
+        self.assertEqual(code, 0)
+        self.assertIn("Imported 2 task(s)", buf.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()
