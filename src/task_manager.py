@@ -454,6 +454,21 @@ class TaskManager:
                 return True
         return False
 
+    def _depends_on(self, start_id: int, target_id: int) -> bool:
+        visited = set()
+        stack = [start_id]
+        while stack:
+            current_id = stack.pop()
+            if current_id == target_id:
+                return True
+            if current_id in visited:
+                continue
+            visited.add(current_id)
+            current = self.get(current_id)
+            if current is not None:
+                stack.extend(current.blocked_by)
+        return False
+
     def add_blocker(self, task_id: int, blocker_id: int) -> Optional[Task]:
         task = self.get(task_id)
         if task is None:
@@ -462,6 +477,10 @@ class TaskManager:
             raise ValueError("A task cannot block itself.")
         if self.get(blocker_id) is None:
             raise ValueError(f"Blocker task #{blocker_id} not found.")
+        if self._depends_on(blocker_id, task_id):
+            raise ValueError(
+                f"Adding blocker #{blocker_id} to #{task_id} would create a dependency cycle."
+            )
         if blocker_id not in task.blocked_by:
             task.blocked_by.append(blocker_id)
             task.blocked_by.sort()
