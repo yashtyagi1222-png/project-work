@@ -19,6 +19,12 @@ def format_task(task: Task) -> str:
         extras.append(f"due:{task.due_date}")
     if task.recurrence:
         extras.append(f"every:{task.recurrence}")
+    if task.estimate_minutes is not None or task.logged_minutes:
+        est = f"/{task.estimate_minutes}m" if task.estimate_minutes is not None else ""
+        extras.append(f"time:{task.logged_minutes}m{est}")
+    if task.blocked_by:
+        blockers = ",".join(f"#{bid}" for bid in task.blocked_by)
+        extras.append(f"blocked:{blockers}")
     if task.subtasks:
         done_count = sum(1 for sub in task.subtasks if sub.done)
         extras.append(f"sub:{done_count}/{len(task.subtasks)}")
@@ -30,6 +36,8 @@ def format_task(task: Task) -> str:
 
 def format_task_detail(task: Task) -> str:
     """Format a task with all metadata fields across multiple lines."""
+    blockers = ", ".join(f"#{bid}" for bid in task.blocked_by) if task.blocked_by else "-"
+    estimate = f"{task.estimate_minutes}m" if task.estimate_minutes is not None else "-"
     lines = [
         f"ID: #{task.id}",
         f"Title: {task.title}",
@@ -37,6 +45,9 @@ def format_task_detail(task: Task) -> str:
         f"Priority: {task.priority}",
         f"Due date: {task.due_date or '-'}",
         f"Recurrence: {task.recurrence or '-'}",
+        f"Estimate: {estimate}",
+        f"Logged: {task.logged_minutes}m",
+        f"Blocked by: {blockers}",
         f"Tags: {', '.join(task.tags) if task.tags else '-'}",
         f"Archived: {'yes' if task.archived else 'no'}",
         f"Notes: {task.notes or '-'}",
@@ -57,6 +68,8 @@ def format_stats(summary: Mapping[str, object]) -> str:
         f"Completed: {summary['completed']}",
         f"Pending: {summary['pending']}",
         f"Archived: {summary.get('archived', 0)}",
+        f"Estimated: {summary.get('total_estimate_minutes', 0)}m",
+        f"Logged: {summary.get('total_logged_minutes', 0)}m",
     ]
     by_priority = summary.get("by_priority", {})
     if isinstance(by_priority, Mapping):
