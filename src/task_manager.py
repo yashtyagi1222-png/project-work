@@ -155,6 +155,14 @@ class TaskManager:
                 return task
         return None
 
+    def reopen(self, task_id: int) -> Optional[Task]:
+        for task in self.tasks:
+            if task.id == task_id:
+                task.done = False
+                self._save()
+                return task
+        return None
+
     def delete(self, task_id: int) -> bool:
         for index, task in enumerate(self.tasks):
             if task.id == task_id:
