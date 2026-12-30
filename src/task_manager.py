@@ -52,6 +52,7 @@ class Task:
     priority: str = "medium"
     due_date: Optional[str] = None
     tags: List[str] = field(default_factory=list)
+    notes: str = ""
     created_at: str = ""
 
     def __post_init__(self) -> None:
@@ -61,6 +62,7 @@ class Task:
             )
         self.due_date = _validate_due_date(self.due_date)
         self.tags = _normalize_tags(self.tags)
+        self.notes = self.notes.strip() if self.notes else ""
         if not self.created_at:
             self.created_at = datetime.now(timezone.utc).isoformat()
 
@@ -101,6 +103,7 @@ class TaskManager:
         priority: str = "medium",
         due_date: Optional[str] = None,
         tags: Optional[Sequence[str]] = None,
+        notes: str = "",
     ) -> Task:
         cleaned = title.strip()
         if not cleaned:
@@ -112,6 +115,7 @@ class TaskManager:
             priority=priority,
             due_date=due_date,
             tags=list(tags) if tags else [],
+            notes=notes,
         )
         self.tasks.append(task)
         self._save()
