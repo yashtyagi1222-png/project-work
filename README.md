@@ -13,9 +13,11 @@ project-work/
 ├── src/
 │   ├── __init__.py       # Package metadata and version
 │   ├── __main__.py       # `python3 -m src` entry point
-│   ├── validation.py     # Field validation and tag normalization helpers
+│   ├── validation.py     # Field validation and tag/project normalization
 │   ├── config.py         # Optional taskrc.json configuration loader
 │   ├── backup.py         # Snapshot backup and restore utilities
+│   ├── analytics.py      # Productivity report builder
+│   ├── templates.py      # Reusable task template storage
 │   ├── task_manager.py   # Core task storage, subtasks, recurrence, deps, time
 │   ├── formatting.py     # Text and JSON output formatters
 │   ├── io_utils.py       # JSON/CSV/Markdown/HTML export and JSON/CSV import
@@ -24,6 +26,8 @@ project-work/
 │   ├── test_validation.py
 │   ├── test_config.py
 │   ├── test_backup.py
+│   ├── test_analytics.py
+│   ├── test_templates.py
 │   ├── test_task_manager.py
 │   ├── test_formatting.py
 │   ├── test_io_utils.py
@@ -33,6 +37,7 @@ project-work/
 ├── CHANGELOG.md
 ├── CONTRIBUTING.md
 ├── LICENSE
+├── Makefile
 ├── pyproject.toml
 └── README.md
 ```
@@ -44,19 +49,18 @@ project-work/
 ## Usage
 
 ```bash
-# Add tasks with time estimates and dependencies
-python3 -m src add "Design API" --due 2026-12-02 --estimate 60
-python3 -m src add "Build client" --due 2026-12-05 --estimate 90
-python3 -m src block 2 1
+# Organize tasks by project and run bulk operations
+python3 -m src add "Design API" --project backend --due 2026-12-02 --estimate 60
+python3 -m src add "Write docs" --project backend --due 2026-12-05
+python3 -m src bulk tag sprint1 1 2
+python3 -m src projects
 
-# Log time and show only unblocked tasks or upcoming deadlines
-python3 -m src log 1 30
-python3 -m src list --ready
-python3 -m src upcoming --days 7
+# Save and reuse task templates
+python3 -m src template save api-spec 1
+python3 -m src template use api-spec --title "Auth API spec"
 
-# Manage backups and export HTML/Markdown/CSV/JSON reports
-python3 -m src backup create --label before-cleanup
-python3 -m src export report.html --format html
+# Print a productivity analytics report
+python3 -m src report
 ```
 
 See `docs/CLI_REFERENCE.md` for every command, flag, and config option.
@@ -64,9 +68,10 @@ See `docs/CLI_REFERENCE.md` for every command, flag, and config option.
 ## Running Tests
 
 ```bash
-python3 -m unittest discover -s tests -v
+make test
+# or: python3 -m unittest discover -s tests -v
 ```
 
 ## Status
 
-`v0.6.0` is available with `python3 -m src`, time tracking, task dependencies (`block`/`unblock`/`--ready`), `upcoming` deadlines, snapshot backups, HTML report export, a Python 3.10–3.12 CI matrix, and 47 automated tests. See `CHANGELOG.md` for details.
+`v0.7.0` is available with dependency cycle detection, projects, bulk operations, analytics reports, reusable task templates, lossless project/blocker export-import roundtrips, a `Makefile`, and 55 automated tests. See `CHANGELOG.md` for details.

@@ -2,6 +2,17 @@
 
 All notable changes to `project-work` are documented in this file.
 
+## [0.7.0] - 2026-12-30
+
+### Added
+- Transitive cycle detection in `TaskManager.add_blocker()`.
+- Project/category organization (`project` field, `normalize_project`, `--project` filter, `projects` command).
+- Bulk task actions (`bulk_complete`, `bulk_archive`, `bulk_add_tag`, and CLI `bulk done|archive|tag`).
+- Productivity analytics module (`src/analytics.py`) and CLI `report [--as-of] [--json]` command.
+- Reusable task template module (`src/templates.py`) and CLI `template save|list|use|delete` commands.
+- Lossless `project` and `blocked_by` remapping across JSON and CSV export/import.
+- Convenience `Makefile` (`test`, `help`, `clean`) and expanded test suite (55 passing tests).
+
 ## [0.6.0] - 2026-12-30
 
 ### Added
