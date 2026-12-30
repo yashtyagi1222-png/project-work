@@ -1,0 +1,82 @@
+"""Command-line interface for the task manager."""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+from typing import Optional, Sequence
+
+from src.task_manager import DEFAULT_STORE, TaskManager
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="Simple CLI task manager.")
+    parser.add_argument(
+        "--store",
+        type=Path,
+        default=DEFAULT_STORE,
+        help=f"Path to the JSON task file (default: {DEFAULT_STORE}).",
+    )
+
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    add_parser = subparsers.add_parser("add", help="Add a new task.")
+    add_parser.add_argument("title", help="Title of the task.")
+
+    list_parser = subparsers.add_parser("list", help="List tasks.")
+    list_parser.add_argument(
+        "--pending",
+        action="store_true",
+        help="Show only incomplete tasks.",
+    )
+
+    done_parser = subparsers.add_parser("done", help="Mark a task as complete.")
+    done_parser.add_argument("id", type=int, help="ID of the task to complete.")
+
+    delete_parser = subparsers.add_parser("delete", help="Delete a task.")
+    delete_parser.add_argument("id", type=int, help="ID of the task to delete.")
+
+    return parser
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    manager = TaskManager(args.store)
+
+    if args.command == "add":
+        task = manager.add(args.title)
+        print(f"Added #{task.id}: {task.title}")
+        return 0
+
+    if args.command == "list":
+        tasks = manager.list_tasks(show_done=not args.pending)
+        if not tasks:
+            print("No tasks found.")
+            return 0
+        for task in tasks:
+            status = "x" if task.done else " "
+            print(f"[{status}] #{task.id}: {task.title}")
+        return 0
+
+    if args.command == "done":
+        task = manager.complete(args.id)
+        if task is None:
+            print(f"Task #{args.id} not found.")
+            return 1
+        print(f"Completed #{task.id}: {task.title}")
+        return 0
+
+    if args.command == "delete":
+        removed = manager.delete(args.id)
+        if not removed:
+            print(f"Task #{args.id} not found.")
+            return 1
+        print(f"Deleted #{args.id}.")
+        return 0
+
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
