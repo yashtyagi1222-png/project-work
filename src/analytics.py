@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from datetime import date, timedelta
 from typing import Optional
 
 from src.task_manager import TaskManager
-from src.validation import VALID_PRIORITIES
+from src.validation import VALID_PRIORITIES, validate_due_date, validate_non_negative_int
 
 
 def build_report(manager: TaskManager, as_of: Optional[str] = None) -> dict:
@@ -48,3 +49,34 @@ def build_report(manager: TaskManager, as_of: Optional[str] = None) -> dict:
         "by_priority": by_priority,
         "by_project": dict(sorted(by_project.items())),
     }
+
+
+def build_agenda(
+    manager: TaskManager,
+    as_of: Optional[str] = None,
+    days: int = 7,
+) -> dict:
+    """Group pending, non-archived tasks into agenda time buckets."""
+    validate_non_negative_int(days, "days")
+    today_str = validate_due_date(as_of) if as_of is not None else date.today().isoformat()
+    today = date.fromisoformat(today_str)
+    window_end = (today + timedelta(days=days)).isoformat()
+    buckets: dict[str, list] = {
+        "overdue": [],
+        "today": [],
+        "upcoming": [],
+        "later": [],
+        "unscheduled": [],
+    }
+    for task in manager.list_tasks(show_done=False, include_archived=False, sort_by="due_date"):
+        if task.due_date is None:
+            buckets["unscheduled"].append(task)
+        elif task.due_date < today_str:
+            buckets["overdue"].append(task)
+        elif task.due_date == today_str:
+            buckets["today"].append(task)
+        elif task.due_date <= window_end:
+            buckets["upcoming"].append(task)
+        else:
+            buckets["later"].append(task)
+    return buckets
