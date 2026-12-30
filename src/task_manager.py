@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -78,8 +80,20 @@ class TaskManager:
 
     def _save(self) -> None:
         self.store_path.parent.mkdir(parents=True, exist_ok=True)
-        payload = json.dumps([asdict(task) for task in self.tasks], indent=2)
-        self.store_path.write_text(payload + "\n", encoding="utf-8")
+        payload = json.dumps([asdict(task) for task in self.tasks], indent=2) + "\n"
+        fd, tmp_name = tempfile.mkstemp(
+            dir=str(self.store_path.parent),
+            prefix=f".{self.store_path.name}.",
+            suffix=".tmp",
+        )
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                handle.write(payload)
+            os.replace(tmp_name, self.store_path)
+        except Exception:
+            if os.path.exists(tmp_name):
+                os.unlink(tmp_name)
+            raise
 
     def add(
         self,
