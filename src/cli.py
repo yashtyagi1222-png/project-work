@@ -50,6 +50,11 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Tag to attach to the task (repeatable).",
     )
+    add_parser.add_argument(
+        "--notes",
+        default="",
+        help="Optional notes or description for the task.",
+    )
 
     list_parser = subparsers.add_parser("list", help="List tasks.")
     list_parser.add_argument(
@@ -69,6 +74,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Filter tasks by tag.",
     )
     list_parser.add_argument(
+        "--due-before",
+        default=None,
+        help="Show tasks due on or before YYYY-MM-DD.",
+    )
+    list_parser.add_argument(
         "--sort",
         choices=("id", "priority", "due_date"),
         default="id",
@@ -86,7 +96,9 @@ def build_parser() -> argparse.ArgumentParser:
     delete_parser = subparsers.add_parser("delete", help="Delete a task.")
     delete_parser.add_argument("id", type=int, help="ID of the task to delete.")
 
-    edit_parser = subparsers.add_parser("edit", help="Edit a task title, priority, due date, or tags.")
+    edit_parser = subparsers.add_parser(
+        "edit", help="Edit a task title, priority, due date, tags, or notes."
+    )
     edit_parser.add_argument("id", type=int, help="ID of the task to edit.")
     edit_parser.add_argument("--title", default=None, help="New title for the task.")
     edit_parser.add_argument(
@@ -106,6 +118,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="append",
         default=None,
         help="Replace task tags (repeatable).",
+    )
+    edit_parser.add_argument(
+        "--notes",
+        default=None,
+        help="Replace task notes (or empty string to clear).",
     )
 
     search_parser = subparsers.add_parser("search", help="Search tasks by title or notes.")
@@ -164,6 +181,7 @@ def _dispatch(args: argparse.Namespace, manager: TaskManager) -> int:
             priority=args.priority,
             due_date=args.due,
             tags=args.tags,
+            notes=args.notes,
         )
         print(f"Added #{task.id} ({task.priority}): {task.title}")
         return 0
@@ -174,6 +192,7 @@ def _dispatch(args: argparse.Namespace, manager: TaskManager) -> int:
             priority=args.priority,
             tag=args.tag,
             sort_by=args.sort,
+            due_before=args.due_before,
         )
         if args.json:
             print(format_json_tasks(tasks))
@@ -207,8 +226,9 @@ def _dispatch(args: argparse.Namespace, manager: TaskManager) -> int:
             and args.priority is None
             and args.due is None
             and args.tags is None
+            and args.notes is None
         ):
-            print("Provide --title, --priority, --due, and/or --tag to update a task.")
+            print("Provide --title, --priority, --due, --tag, and/or --notes to update a task.")
             return 1
         task = manager.edit(
             args.id,
@@ -216,6 +236,7 @@ def _dispatch(args: argparse.Namespace, manager: TaskManager) -> int:
             priority=args.priority,
             due_date=args.due,
             tags=args.tags,
+            notes=args.notes,
         )
         if task is None:
             print(f"Task #{args.id} not found.")
