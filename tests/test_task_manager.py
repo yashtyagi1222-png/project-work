@@ -274,6 +274,20 @@ class TestTaskManager(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.manager.add_blocker(a.id, b.id)
 
+    def test_project_filtering_and_bulk_ops(self) -> None:
+        t1 = self.manager.add("API", project="Backend")
+        t2 = self.manager.add("Docs", project="docs")
+        t3 = self.manager.add("DB", project="backend")
+        self.assertEqual([t.id for t in self.manager.list_tasks(project="BACKEND")], [t1.id, t3.id])
+        self.assertEqual(self.manager.project_counts(), {"backend": 2, "docs": 1})
+
+        self.assertEqual(self.manager.bulk_add_tag([t1.id, t3.id, 999], "q1"), [t1.id, t3.id])
+        self.assertIn("q1", self.manager.get(t1.id).tags)
+        self.assertEqual(self.manager.bulk_complete([t1.id, t2.id]), [t1.id, t2.id])
+        self.assertTrue(self.manager.get(t1.id).done)
+        self.assertEqual(self.manager.bulk_archive([t1.id, t2.id]), [t1.id, t2.id])
+        self.assertEqual(self.manager.project_counts(), {"backend": 1})
+
 
 if __name__ == "__main__":
     unittest.main()
