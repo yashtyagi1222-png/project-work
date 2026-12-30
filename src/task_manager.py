@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import json
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timezone
 from pathlib import Path
-from typing import List, Optional
+from typing import List, Optional, Sequence
 
 DEFAULT_STORE = Path("tasks.json")
 VALID_PRIORITIES = ("low", "medium", "high")
@@ -27,6 +27,19 @@ def _validate_due_date(value: Optional[str]) -> Optional[str]:
     return cleaned
 
 
+def _normalize_tags(tags: Optional[Sequence[str]]) -> List[str]:
+    if not tags:
+        return []
+    seen = set()
+    normalized: List[str] = []
+    for raw in tags:
+        tag = raw.strip().lower()
+        if tag and tag not in seen:
+            seen.add(tag)
+            normalized.append(tag)
+    return normalized
+
+
 @dataclass
 class Task:
     """Represents a single task item."""
@@ -36,6 +49,7 @@ class Task:
     done: bool = False
     priority: str = "medium"
     due_date: Optional[str] = None
+    tags: List[str] = field(default_factory=list)
     created_at: str = ""
 
     def __post_init__(self) -> None:
@@ -44,6 +58,7 @@ class Task:
                 f"Invalid priority '{self.priority}'. Choose from: {', '.join(VALID_PRIORITIES)}."
             )
         self.due_date = _validate_due_date(self.due_date)
+        self.tags = _normalize_tags(self.tags)
         if not self.created_at:
             self.created_at = datetime.now(timezone.utc).isoformat()
 
@@ -71,6 +86,7 @@ class TaskManager:
         title: str,
         priority: str = "medium",
         due_date: Optional[str] = None,
+        tags: Optional[Sequence[str]] = None,
     ) -> Task:
         cleaned = title.strip()
         if not cleaned:
@@ -81,6 +97,7 @@ class TaskManager:
             title=cleaned,
             priority=priority,
             due_date=due_date,
+            tags=list(tags) if tags else [],
         )
         self.tasks.append(task)
         self._save()
