@@ -159,6 +159,12 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Show only incomplete, unblocked tasks.",
     )
+    list_parser.add_argument(
+        "--color",
+        choices=("auto", "always", "never"),
+        default="auto",
+        help="Control ANSI color output (default: auto).",
+    )
 
     done_parser = subparsers.add_parser("done", help="Mark a task as complete.")
     done_parser.add_argument("id", type=int, help="ID of the task to complete.")
@@ -430,8 +436,9 @@ def _dispatch(args: argparse.Namespace, manager: TaskManager) -> int:
         if not tasks:
             print("No tasks found.")
             return 0
+        use_color = should_color(args.color)
         for task in tasks:
-            print(format_task(task))
+            print(format_task(task, use_color=use_color))
         return 0
 
     if args.command == "done":
