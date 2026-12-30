@@ -70,6 +70,7 @@ class Task:
     subtasks: List[Subtask] = field(default_factory=list)
     estimate_minutes: Optional[int] = None
     logged_minutes: int = 0
+    blocked_by: List[int] = field(default_factory=list)
     created_at: str = ""
 
     def __post_init__(self) -> None:
@@ -81,6 +82,7 @@ class Task:
         if self.estimate_minutes is not None:
             validate_non_negative_int(self.estimate_minutes, "estimate_minutes")
         validate_non_negative_int(self.logged_minutes, "logged_minutes")
+        self.blocked_by = sorted({int(bid) for bid in (self.blocked_by or []) if int(bid) != self.id})
         self.subtasks = [
             item if isinstance(item, Subtask) else Subtask(**item)
             for item in (self.subtasks or [])
@@ -153,6 +155,7 @@ class TaskManager:
         sort_by: str = "id",
         include_archived: bool = False,
         due_before: Optional[str] = None,
+        ready_only: bool = False,
     ) -> List[Task]:
         if priority is not None:
             validate_priority(priority)
@@ -163,6 +166,8 @@ class TaskManager:
             results = [task for task in results if not task.archived]
         if not show_done:
             results = [task for task in results if not task.done]
+        if ready_only:
+            results = [task for task in results if not task.done and not self.is_blocked(task)]
         if priority is not None:
             results = [task for task in results if task.priority == priority]
         if tag is not None:
@@ -425,4 +430,34 @@ class TaskManager:
             return None
         task.logged_minutes += minutes
         self._save()
+        return task
+
+    def is_blocked(self, task: Task) -> bool:
+        for blocker_id in task.blocked_by:
+            blocker = self.get(blocker_id)
+            if blocker is not None and not blocker.done:
+                return True
+        return False
+
+    def add_blocker(self, task_id: int, blocker_id: int) -> Optional[Task]:
+        task = self.get(task_id)
+        if task is None:
+            return None
+        if task_id == blocker_id:
+            raise ValueError("A task cannot block itself.")
+        if self.get(blocker_id) is None:
+            raise ValueError(f"Blocker task #{blocker_id} not found.")
+        if blocker_id not in task.blocked_by:
+            task.blocked_by.append(blocker_id)
+            task.blocked_by.sort()
+            self._save()
+        return task
+
+    def remove_blocker(self, task_id: int, blocker_id: int) -> Optional[Task]:
+        task = self.get(task_id)
+        if task is None:
+            return None
+        if blocker_id in task.blocked_by:
+            task.blocked_by.remove(blocker_id)
+            self._save()
         return task
