@@ -5,6 +5,8 @@ import unittest
 from src.validation import (
     normalize_tags,
     validate_due_date,
+    validate_non_negative_int,
+    validate_positive_int,
     validate_priority,
     validate_recurrence,
     validate_sort_key,
@@ -44,6 +46,15 @@ class TestValidation(unittest.TestCase):
             normalize_tags([" Dev ", "dev", "", "OPS", "ops"]),
             ["dev", "ops"],
         )
+
+    def test_validate_int_helpers(self) -> None:
+        self.assertEqual(validate_non_negative_int(0, "estimate"), 0)
+        self.assertEqual(validate_non_negative_int(30, "estimate"), 30)
+        with self.assertRaises(ValueError):
+            validate_non_negative_int(-1, "estimate")
+        self.assertEqual(validate_positive_int(15, "minutes"), 15)
+        with self.assertRaises(ValueError):
+            validate_positive_int(0, "minutes")
 
 
 if __name__ == "__main__":
