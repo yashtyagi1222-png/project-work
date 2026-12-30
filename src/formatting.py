@@ -1,0 +1,66 @@
+"""Output formatting helpers for the task manager CLI."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import asdict
+from typing import Iterable, Mapping
+
+from src.task_manager import Task
+
+
+def format_task(task: Task) -> str:
+    """Format a task as a compact single-line string."""
+    status = "x" if task.done else " "
+    extras = []
+    if task.archived:
+        extras.append("archived")
+    if task.due_date:
+        extras.append(f"due:{task.due_date}")
+    if task.tags:
+        extras.append(" ".join(f"#{tag}" for tag in task.tags))
+    suffix = f" [{' '.join(extras)}]" if extras else ""
+    return f"[{status}] #{task.id} ({task.priority}): {task.title}{suffix}"
+
+
+def format_task_detail(task: Task) -> str:
+    """Format a task with all metadata fields across multiple lines."""
+    lines = [
+        f"ID: #{task.id}",
+        f"Title: {task.title}",
+        f"Status: {'completed' if task.done else 'pending'}",
+        f"Priority: {task.priority}",
+        f"Due date: {task.due_date or '-'}",
+        f"Tags: {', '.join(task.tags) if task.tags else '-'}",
+        f"Archived: {'yes' if task.archived else 'no'}",
+        f"Notes: {task.notes or '-'}",
+        f"Created: {task.created_at}",
+    ]
+    return "\n".join(lines)
+
+
+def format_stats(summary: Mapping[str, object]) -> str:
+    """Format summary statistics as plain text lines."""
+    lines = [
+        f"Total: {summary['total']}",
+        f"Completed: {summary['completed']}",
+        f"Pending: {summary['pending']}",
+        f"Archived: {summary.get('archived', 0)}",
+    ]
+    by_priority = summary.get("by_priority", {})
+    if isinstance(by_priority, Mapping):
+        for level, count in by_priority.items():
+            lines.append(f"Priority ({level}): {count}")
+    return "\n".join(lines)
+
+
+def format_tags(counts: Mapping[str, int]) -> str:
+    """Format tag counts as plain text lines."""
+    if not counts:
+        return "No tags found."
+    return "\n".join(f"#{tag}: {count}" for tag, count in counts.items())
+
+
+def format_json_tasks(tasks: Iterable[Task]) -> str:
+    """Serialize tasks as pretty-printed JSON."""
+    return json.dumps([asdict(task) for task in tasks], indent=2)
