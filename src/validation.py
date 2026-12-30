@@ -78,3 +78,17 @@ def normalize_tags(tags: Optional[Sequence[str]]) -> List[str]:
             seen.add(tag)
             normalized.append(tag)
     return normalized
+
+
+def validate_non_negative_int(value: int, field_name: str = "value") -> int:
+    """Validate that an integer is zero or greater."""
+    if value < 0:
+        raise ValueError(f"{field_name} cannot be negative.")
+    return value
+
+
+def validate_positive_int(value: int, field_name: str = "value") -> int:
+    """Validate that an integer is strictly greater than zero."""
+    if value <= 0:
+        raise ValueError(f"{field_name} must be greater than zero.")
+    return value
