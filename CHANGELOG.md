@@ -2,6 +2,17 @@
 
 All notable changes to `project-work` are documented in this file.
 
+## [0.5.0] - 2026-12-30
+
+### Added
+- Shared validation and normalization module (`src/validation.py`).
+- Checklist subtasks (`Subtask`, `subtask add|done|reopen|remove`) with progress counts in formatters.
+- Recurring tasks (`daily`, `weekly`, `monthly`) with automatic next-occurrence scheduling on completion.
+- Task cloning (`dup`) and single-tag helpers (`tag add|remove`).
+- Markdown checklist export (`export --format md`) and full CSV/JSON roundtrip support for subtasks and recurrence.
+- Optional JSON configuration loader (`src/config.py`) and CLI `--config` flag.
+- Full CLI reference doc (`docs/CLI_REFERENCE.md`) and expanded test suite (41 passing tests).
+
 ## [0.4.0] - 2026-12-30
 
 ### Added

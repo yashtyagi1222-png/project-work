@@ -8,12 +8,18 @@ A clean, lightweight workspace containing project documentation, standard config
 project-work/
 ├── .github/workflows/
 │   └── tests.yml         # CI workflow for unit and integration tests
+├── docs/
+│   └── CLI_REFERENCE.md  # Full command and config reference
 ├── src/
-│   ├── task_manager.py   # Core task storage and operations
+│   ├── validation.py     # Field validation and tag normalization helpers
+│   ├── config.py         # Optional taskrc.json configuration loader
+│   ├── task_manager.py   # Core task storage, subtasks, recurrence, and ops
 │   ├── formatting.py     # Text and JSON output formatters
-│   ├── io_utils.py       # JSON/CSV export and import helpers
+│   ├── io_utils.py       # JSON/CSV/Markdown export and JSON/CSV import
 │   └── cli.py            # Command-line interface
 ├── tests/
+│   ├── test_validation.py
+│   ├── test_config.py
 │   ├── test_task_manager.py
 │   ├── test_formatting.py
 │   ├── test_io_utils.py
@@ -34,46 +40,26 @@ project-work/
 ## Usage
 
 ```bash
-# Add a task (with optional priority, due date, tags, and notes)
-python3 -m src.cli add "Plan project milestones" --priority high --due 2026-12-31 --tag work --notes "Share agenda"
+# Add a recurring task (with optional priority, due date, tags, and notes)
+python3 -m src.cli add "Weekly review" --priority high --due 2026-12-01 --recur weekly --tag work
 
-# List tasks (filter by status, priority, tag, due date, archive state, sort, or output JSON)
-python3 -m src.cli list
-python3 -m src.cli list --pending --priority high --tag work --due-before 2027-01-01 --sort due_date
-python3 -m src.cli list --archived --json
+# Manage checklist subtasks on a task
+python3 -m src.cli subtask add 1 "Collect metrics"
+python3 -m src.cli subtask done 1 1
 
-# Inspect full task details
-python3 -m src.cli show 1
+# Add/remove tags individually or duplicate a task
+python3 -m src.cli tag add 1 planning
+python3 -m src.cli dup 1
 
-# Edit a task title, priority, due date, tags, or notes
-python3 -m src.cli edit 1 --title "Finalize milestones" --notes "Confirmed with team"
-
-# Search tasks by keyword across titles and notes
-python3 -m src.cli search "agenda"
-
-# Mark a task as completed, reopen, or archive/restore it
-python3 -m src.cli done 1
-python3 -m src.cli reopen 1
-python3 -m src.cli archive --completed
-python3 -m src.cli unarchive 1
-
-# List tags, overdue tasks, or summary statistics
-python3 -m src.cli tags
-python3 -m src.cli overdue --json
-python3 -m src.cli stats --json
-
-# Export/import tasks (JSON or CSV)
-python3 -m src.cli export backup.json
+# Export tasks to JSON, CSV, or Markdown
+python3 -m src.cli export tasks.md --format md
 python3 -m src.cli export tasks.csv --format csv
-python3 -m src.cli import backup.json
-python3 -m src.cli import tasks.csv --format csv
 
-# Clear all completed tasks or delete a task by ID
-python3 -m src.cli clear
-python3 -m src.cli delete 1
+# Load defaults from a custom JSON config file
+python3 -m src.cli --config taskrc.json list --pending --sort due_date
 ```
 
-By default, tasks are stored in `tasks.json`. Pass `--store path/to/file.json` before the command to use a custom location.
+See `docs/CLI_REFERENCE.md` for every command, flag, and config option.
 
 ## Running Tests
 
@@ -83,4 +69,4 @@ python3 -m unittest discover -s tests -v
 
 ## Status
 
-`v0.4.0` is available with atomic JSON writes, notes, archiving, tag counts, `--due-before`, `--json` output, CSV import, `show` details, and 29 automated tests. See `CHANGELOG.md` for details.
+`v0.5.0` is available with shared validation helpers, subtasks, recurring tasks, task duplication, per-tag commands, Markdown export, optional config defaults, and 41 automated tests. See `CHANGELOG.md` for details.
