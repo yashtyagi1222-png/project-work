@@ -9,10 +9,15 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Optional, Sequence
 
-from src.analytics import build_report
+from src.analytics import build_agenda, build_report, dependency_summary
 from src.backup import create_backup, list_backups, restore_backup
+from src.colors import should_color
+from src.completions import generate_completion
 from src.config import load_config
 from src.formatting import (
+    format_agenda,
+    format_board,
+    format_dependency_summary,
     format_json_tasks,
     format_projects,
     format_report,
@@ -20,12 +25,17 @@ from src.formatting import (
     format_tags,
     format_task,
     format_task_detail,
+    format_views,
 )
+from src.history import DEFAULT_HISTORY_PATH, read_history
 from src.io_utils import (
     export_csv,
     export_html,
+    export_ics,
     export_json,
     export_markdown,
+    export_org,
+    export_tsv,
     import_csv,
     import_json,
 )
@@ -37,6 +47,8 @@ from src.templates import (
     load_templates,
     save_template,
 )
+from src.views import DEFAULT_VIEWS_PATH, delete_view, get_view, load_views, save_view
+from src.web import make_server
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -213,6 +225,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     search_parser = subparsers.add_parser("search", help="Search tasks by title or notes.")
     search_parser.add_argument("query", help="Text to search for in task titles or notes.")
+    search_parser.add_argument("--regex", action="store_true", help="Interpret query as a regular expression.")
+    search_parser.add_argument("--tag", default=None, help="Filter matches by tag.")
+    search_parser.add_argument("--project", default=None, help="Filter matches by project.")
     search_parser.add_argument("--json", action="store_true", help="Output results as JSON.")
 
     subparsers.add_parser("clear", help="Remove all completed tasks.")
@@ -480,7 +495,12 @@ def _dispatch(args: argparse.Namespace, manager: TaskManager) -> int:
         return 0
 
     if args.command == "search":
-        matches = manager.search(args.query)
+        matches = manager.find(
+            args.query,
+            use_regex=args.regex,
+            tag=args.tag,
+            project=args.project,
+        )
         if args.json:
             print(format_json_tasks(matches))
             return 0
