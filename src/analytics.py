@@ -80,3 +80,13 @@ def build_agenda(
         else:
             buckets["later"].append(task)
     return buckets
+
+
+def completion_by_date(manager: TaskManager) -> dict:
+    """Count completed tasks grouped by ISO completion date (YYYY-MM-DD)."""
+    counts: dict[str, int] = {}
+    for task in manager.tasks:
+        if task.done and task.completed_at:
+            day = task.completed_at[:10]
+            counts[day] = counts.get(day, 0) + 1
+    return dict(sorted(counts.items()))
