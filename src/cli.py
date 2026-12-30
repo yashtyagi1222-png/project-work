@@ -28,6 +28,18 @@ def build_parser() -> argparse.ArgumentParser:
         default="medium",
         help="Priority level for the task (default: medium).",
     )
+    add_parser.add_argument(
+        "--due",
+        default=None,
+        help="Optional due date in YYYY-MM-DD format.",
+    )
+    add_parser.add_argument(
+        "--tag",
+        dest="tags",
+        action="append",
+        default=None,
+        help="Tag to attach to the task (repeatable).",
+    )
 
     list_parser = subparsers.add_parser("list", help="List tasks.")
     list_parser.add_argument(
@@ -48,7 +60,7 @@ def build_parser() -> argparse.ArgumentParser:
     delete_parser = subparsers.add_parser("delete", help="Delete a task.")
     delete_parser.add_argument("id", type=int, help="ID of the task to delete.")
 
-    edit_parser = subparsers.add_parser("edit", help="Edit a task title or priority.")
+    edit_parser = subparsers.add_parser("edit", help="Edit a task title, priority, due date, or tags.")
     edit_parser.add_argument("id", type=int, help="ID of the task to edit.")
     edit_parser.add_argument("--title", default=None, help="New title for the task.")
     edit_parser.add_argument(
@@ -56,6 +68,18 @@ def build_parser() -> argparse.ArgumentParser:
         choices=VALID_PRIORITIES,
         default=None,
         help="New priority level for the task.",
+    )
+    edit_parser.add_argument(
+        "--due",
+        default=None,
+        help="New due date in YYYY-MM-DD format (or empty string to clear).",
+    )
+    edit_parser.add_argument(
+        "--tag",
+        dest="tags",
+        action="append",
+        default=None,
+        help="Replace task tags (repeatable).",
     )
 
     search_parser = subparsers.add_parser("search", help="Search tasks by title.")
@@ -78,7 +102,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     manager = TaskManager(args.store)
 
     if args.command == "add":
-        task = manager.add(args.title, priority=args.priority)
+        task = manager.add(
+            args.title,
+            priority=args.priority,
+            due_date=args.due,
+            tags=args.tags,
+        )
         print(f"Added #{task.id} ({task.priority}): {task.title}")
         return 0
 
@@ -108,10 +137,21 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return 0
 
     if args.command == "edit":
-        if args.title is None and args.priority is None:
-            print("Provide --title and/or --priority to update a task.")
+        if (
+            args.title is None
+            and args.priority is None
+            and args.due is None
+            and args.tags is None
+        ):
+            print("Provide --title, --priority, --due, and/or --tag to update a task.")
             return 1
-        task = manager.edit(args.id, title=args.title, priority=args.priority)
+        task = manager.edit(
+            args.id,
+            title=args.title,
+            priority=args.priority,
+            due_date=args.due,
+            tags=args.tags,
+        )
         if task is None:
             print(f"Task #{args.id} not found.")
             return 1
