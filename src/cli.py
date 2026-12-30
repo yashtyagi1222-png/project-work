@@ -15,7 +15,7 @@ from src.formatting import (
     format_task,
     format_task_detail,
 )
-from src.io_utils import export_csv, export_json, import_json
+from src.io_utils import export_csv, export_json, import_csv, import_json
 from src.task_manager import DEFAULT_STORE, VALID_PRIORITIES, TaskManager
 
 
@@ -158,8 +158,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="Output format (default: json).",
     )
 
-    import_parser = subparsers.add_parser("import", help="Import tasks from a JSON file.")
-    import_parser.add_argument("input", type=Path, help="Source JSON file path.")
+    import_parser = subparsers.add_parser("import", help="Import tasks from a JSON or CSV file.")
+    import_parser.add_argument("input", type=Path, help="Source file path.")
+    import_parser.add_argument(
+        "--format",
+        choices=("json", "csv"),
+        default="json",
+        help="Input format (default: json).",
+    )
 
     archive_parser = subparsers.add_parser("archive", help="Archive a task or all completed tasks.")
     archive_parser.add_argument("id", type=int, nargs="?", default=None, help="Task ID to archive.")
@@ -323,7 +329,10 @@ def _dispatch(args: argparse.Namespace, manager: TaskManager) -> int:
         return 0
 
     if args.command == "import":
-        count = import_json(manager, args.input)
+        if args.format == "csv":
+            count = import_csv(manager, args.input)
+        else:
+            count = import_json(manager, args.input)
         print(f"Imported {count} task(s) from {args.input}.")
         return 0
 
