@@ -89,6 +89,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Output results as JSON.",
     )
+    list_parser.add_argument(
+        "--archived",
+        action="store_true",
+        help="Include archived tasks.",
+    )
 
     done_parser = subparsers.add_parser("done", help="Mark a task as complete.")
     done_parser.add_argument("id", type=int, help="ID of the task to complete.")
@@ -156,6 +161,24 @@ def build_parser() -> argparse.ArgumentParser:
     import_parser = subparsers.add_parser("import", help="Import tasks from a JSON file.")
     import_parser.add_argument("input", type=Path, help="Source JSON file path.")
 
+    archive_parser = subparsers.add_parser("archive", help="Archive a task or all completed tasks.")
+    archive_parser.add_argument("id", type=int, nargs="?", default=None, help="Task ID to archive.")
+    archive_parser.add_argument(
+        "--completed",
+        action="store_true",
+        help="Archive all completed tasks.",
+    )
+
+    unarchive_parser = subparsers.add_parser("unarchive", help="Restore an archived task.")
+    unarchive_parser.add_argument("id", type=int, help="Task ID to restore.")
+
+    tags_parser = subparsers.add_parser("tags", help="List tags and task counts.")
+    tags_parser.add_argument(
+        "--archived",
+        action="store_true",
+        help="Include archived tasks when counting tags.",
+    )
+
     return parser
 
 
@@ -193,6 +216,7 @@ def _dispatch(args: argparse.Namespace, manager: TaskManager) -> int:
             tag=args.tag,
             sort_by=args.sort,
             due_before=args.due_before,
+            include_archived=args.archived,
         )
         if args.json:
             print(format_json_tasks(tasks))
@@ -301,6 +325,33 @@ def _dispatch(args: argparse.Namespace, manager: TaskManager) -> int:
     if args.command == "import":
         count = import_json(manager, args.input)
         print(f"Imported {count} task(s) from {args.input}.")
+        return 0
+
+    if args.command == "archive":
+        if args.completed:
+            count = manager.archive_completed()
+            print(f"Archived {count} completed task(s).")
+            return 0
+        if args.id is None:
+            print("Provide a task ID or --completed.")
+            return 1
+        task = manager.archive(args.id)
+        if task is None:
+            print(f"Task #{args.id} not found.")
+            return 1
+        print(f"Archived #{task.id}: {task.title}")
+        return 0
+
+    if args.command == "unarchive":
+        task = manager.unarchive(args.id)
+        if task is None:
+            print(f"Task #{args.id} not found.")
+            return 1
+        print(f"Restored #{task.id}: {task.title}")
+        return 0
+
+    if args.command == "tags":
+        print(format_tags(manager.tag_counts(include_archived=args.archived)))
         return 0
 
     return 1
