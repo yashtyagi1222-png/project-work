@@ -356,3 +356,22 @@ class TaskManager:
         del task.subtasks[index - 1]
         self._save()
         return True
+
+    def duplicate(self, task_id: int) -> Optional[Task]:
+        source = self.get(task_id)
+        if source is None:
+            return None
+        next_id = max((item.id for item in self.tasks), default=0) + 1
+        clone = Task(
+            id=next_id,
+            title=source.title,
+            priority=source.priority,
+            due_date=source.due_date,
+            tags=list(source.tags),
+            notes=source.notes,
+            recurrence=source.recurrence,
+            subtasks=[Subtask(title=sub.title) for sub in source.subtasks],
+        )
+        self.tasks.append(clone)
+        self._save()
+        return clone
