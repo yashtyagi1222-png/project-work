@@ -230,6 +230,39 @@ class TestTaskManager(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.manager.add_tag(clone.id, "   ")
 
+    def test_time_tracking_blockers_and_due_soon(self) -> None:
+        first = self.manager.add("API schema", due_date="2026-12-02", estimate_minutes=60)
+        second = self.manager.add("UI integration", due_date="2026-12-05", estimate_minutes=90)
+        self.manager.add("Far future", due_date="2026-12-30")
+
+        self.manager.log_time(first.id, 45)
+        self.manager.log_time(first.id, 15)
+        with self.assertRaises(ValueError):
+            self.manager.log_time(first.id, 0)
+
+        summary = self.manager.stats()
+        self.assertEqual(summary["total_estimate_minutes"], 150)
+        self.assertEqual(summary["total_logged_minutes"], 60)
+
+        self.manager.add_blocker(second.id, first.id)
+        with self.assertRaises(ValueError):
+            self.manager.add_blocker(first.id, first.id)
+        with self.assertRaises(ValueError):
+            self.manager.add_blocker(first.id, 999)
+
+        self.assertTrue(self.manager.is_blocked(self.manager.get(second.id)))
+        ready = [t.id for t in self.manager.list_tasks(ready_only=True)]
+        self.assertNotIn(second.id, ready)
+        self.assertIn(first.id, ready)
+
+        self.manager.complete(first.id)
+        self.assertFalse(self.manager.is_blocked(self.manager.get(second.id)))
+        self.manager.remove_blocker(second.id, first.id)
+        self.assertEqual(self.manager.get(second.id).blocked_by, [])
+
+        upcoming = [t.id for t in self.manager.due_soon(days=7, as_of="2026-12-01")]
+        self.assertEqual(upcoming, [second.id])
+
 
 if __name__ == "__main__":
     unittest.main()
