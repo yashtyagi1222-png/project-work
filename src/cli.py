@@ -13,6 +13,7 @@ from src.backup import create_backup, list_backups, restore_backup
 from src.config import load_config
 from src.formatting import (
     format_json_tasks,
+    format_projects,
     format_stats,
     format_tags,
     format_task,
@@ -83,6 +84,11 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Optional estimated duration in minutes.",
     )
+    add_parser.add_argument(
+        "--project",
+        default=None,
+        help="Optional project or category name.",
+    )
 
     list_parser = subparsers.add_parser("list", help="List tasks.")
     list_parser.add_argument(
@@ -100,6 +106,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--tag",
         default=None,
         help="Filter tasks by tag.",
+    )
+    list_parser.add_argument(
+        "--project",
+        default=None,
+        help="Filter tasks by project name.",
     )
     list_parser.add_argument(
         "--due-before",
@@ -135,7 +146,8 @@ def build_parser() -> argparse.ArgumentParser:
     delete_parser.add_argument("id", type=int, help="ID of the task to delete.")
 
     edit_parser = subparsers.add_parser(
-        "edit", help="Edit a task title, priority, due date, tags, notes, recurrence, or estimate."
+        "edit",
+        help="Edit a task title, priority, due date, tags, notes, recurrence, estimate, or project.",
     )
     edit_parser.add_argument("id", type=int, help="ID of the task to edit.")
     edit_parser.add_argument("--title", default=None, help="New title for the task.")
@@ -172,6 +184,18 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         default=None,
         help="Set estimated duration in minutes.",
+    )
+    edit_parser.add_argument(
+        "--project",
+        default=None,
+        help="Set project name (or empty string to clear).",
+    )
+
+    projects_parser = subparsers.add_parser("projects", help="List projects and task counts.")
+    projects_parser.add_argument(
+        "--archived",
+        action="store_true",
+        help="Include archived tasks when counting projects.",
     )
 
     log_parser = subparsers.add_parser("log", help="Log time spent on a task.")
@@ -327,6 +351,7 @@ def _dispatch(args: argparse.Namespace, manager: TaskManager) -> int:
             notes=args.notes,
             recurrence=args.recur,
             estimate_minutes=args.estimate,
+            project=args.project,
         )
         print(f"Added #{task.id} ({task.priority}): {task.title}")
         return 0
@@ -340,6 +365,7 @@ def _dispatch(args: argparse.Namespace, manager: TaskManager) -> int:
             due_before=args.due_before,
             include_archived=args.archived,
             ready_only=args.ready,
+            project=args.project,
         )
         if args.json:
             print(format_json_tasks(tasks))
@@ -376,9 +402,10 @@ def _dispatch(args: argparse.Namespace, manager: TaskManager) -> int:
             and args.notes is None
             and args.recur is None
             and args.estimate is None
+            and args.project is None
         ):
             print(
-                "Provide --title, --priority, --due, --tag, --notes, --recur, and/or --estimate to update a task."
+                "Provide --title, --priority, --due, --tag, --notes, --recur, --estimate, and/or --project to update a task."
             )
             return 1
         task = manager.edit(
@@ -390,11 +417,16 @@ def _dispatch(args: argparse.Namespace, manager: TaskManager) -> int:
             notes=args.notes,
             recurrence=args.recur,
             estimate_minutes=args.estimate,
+            project=args.project,
         )
         if task is None:
             print(f"Task #{args.id} not found.")
             return 1
         print(f"Updated #{task.id} ({task.priority}): {task.title}")
+        return 0
+
+    if args.command == "projects":
+        print(format_projects(manager.project_counts(include_archived=args.archived)))
         return 0
 
     if args.command == "log":
