@@ -6,7 +6,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from src.io_utils import export_csv, export_json, export_markdown, import_csv, import_json
+from src.io_utils import (
+    export_csv,
+    export_html,
+    export_json,
+    export_markdown,
+    import_csv,
+    import_json,
+)
 from src.task_manager import TaskManager
 
 
@@ -82,6 +89,25 @@ class TestIOUtils(unittest.TestCase):
         self.assertEqual(restored.recurrence, "weekly")
         self.assertEqual(len(restored.subtasks), 1)
         self.assertTrue(restored.subtasks[0].done)
+
+    def test_export_html_escapes_and_csv_preserves_time(self) -> None:
+        task = self.manager.add("<script>alert(1)</script>", estimate_minutes=45)
+        self.manager.log_time(task.id, 20)
+
+        html_out = self.base / "report.html"
+        self.assertEqual(export_html([task], html_out), 1)
+        rendered = html_out.read_text(encoding="utf-8")
+        self.assertNotIn("<script>", rendered)
+        self.assertIn("&lt;script&gt;", rendered)
+        self.assertIn("20m / 45m", rendered)
+
+        csv_out = self.base / "time.csv"
+        export_csv([task], csv_out)
+        restored_mgr = TaskManager(self.base / "time_restored.json")
+        import_csv(restored_mgr, csv_out)
+        restored = restored_mgr.list_tasks()[0]
+        self.assertEqual(restored.estimate_minutes, 45)
+        self.assertEqual(restored.logged_minutes, 20)
 
     def test_import_rejects_invalid_shape(self) -> None:
         bad = self.base / "bad.json"
