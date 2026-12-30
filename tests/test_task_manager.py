@@ -263,6 +263,17 @@ class TestTaskManager(unittest.TestCase):
         upcoming = [t.id for t in self.manager.due_soon(days=7, as_of="2026-12-01")]
         self.assertEqual(upcoming, [second.id])
 
+    def test_dependency_cycle_detection(self) -> None:
+        a = self.manager.add("Task A")
+        b = self.manager.add("Task B")
+        c = self.manager.add("Task C")
+        self.manager.add_blocker(b.id, a.id)
+        self.manager.add_blocker(c.id, b.id)
+        with self.assertRaises(ValueError):
+            self.manager.add_blocker(a.id, c.id)
+        with self.assertRaises(ValueError):
+            self.manager.add_blocker(a.id, b.id)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -3,6 +3,7 @@
 import unittest
 
 from src.validation import (
+    normalize_project,
     normalize_tags,
     validate_due_date,
     validate_non_negative_int,
@@ -55,6 +56,13 @@ class TestValidation(unittest.TestCase):
         self.assertEqual(validate_positive_int(15, "minutes"), 15)
         with self.assertRaises(ValueError):
             validate_positive_int(0, "minutes")
+
+    def test_normalize_project(self) -> None:
+        self.assertIsNone(normalize_project(None))
+        self.assertIsNone(normalize_project("   "))
+        self.assertEqual(normalize_project("  Backend-API "), "backend-api")
+        with self.assertRaises(ValueError):
+            normalize_project("my project")
 
 
 if __name__ == "__main__":
