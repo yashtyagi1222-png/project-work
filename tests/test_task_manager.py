@@ -95,6 +95,50 @@ class TestTaskManager(unittest.TestCase):
         self.assertEqual(summary["pending"], 2)
         self.assertEqual(summary["by_priority"], {"low": 1, "medium": 1, "high": 1})
 
+    def test_due_date_and_tags_validation(self) -> None:
+        task = self.manager.add(
+            "Submit report",
+            due_date="2026-12-31",
+            tags=["Work", "work", "  Urgent  "],
+        )
+        self.assertEqual(task.due_date, "2026-12-31")
+        self.assertEqual(task.tags, ["work", "urgent"])
+        with self.assertRaises(ValueError):
+            self.manager.add("Invalid date", due_date="31-12-2026")
+
+    def test_edit_due_date_and_tags(self) -> None:
+        task = self.manager.add("Draft outline", due_date="2026-11-01", tags=["draft"])
+        updated = self.manager.edit(task.id, due_date="", tags=["Final", "final"])
+        self.assertIsNotNone(updated)
+        self.assertIsNone(updated.due_date)
+        self.assertEqual(updated.tags, ["final"])
+
+    def test_reopen_task(self) -> None:
+        task = self.manager.add("Review notes")
+        self.manager.complete(task.id)
+        reopened = self.manager.reopen(task.id)
+        self.assertIsNotNone(reopened)
+        self.assertFalse(reopened.done)
+        self.assertIsNone(self.manager.reopen(999))
+
+    def test_tag_filter_and_sorting(self) -> None:
+        self.manager.add("No date low", priority="low", tags=["ops"])
+        self.manager.add("Later high", priority="high", due_date="2026-12-20", tags=["ops"])
+        self.manager.add("Sooner med", priority="medium", due_date="2026-12-05", tags=["dev"])
+        self.assertEqual(len(self.manager.list_tasks(tag="OPS")), 2)
+        by_priority = [t.title for t in self.manager.list_tasks(sort_by="priority")]
+        self.assertEqual(by_priority, ["Later high", "Sooner med", "No date low"])
+        by_due = [t.title for t in self.manager.list_tasks(sort_by="due_date")]
+        self.assertEqual(by_due, ["Sooner med", "Later high", "No date low"])
+
+    def test_overdue_tasks(self) -> None:
+        past = self.manager.add("Past due", due_date="2026-01-10")
+        done_past = self.manager.add("Already done", due_date="2026-01-05")
+        self.manager.complete(done_past.id)
+        self.manager.add("Future", due_date="2026-12-31")
+        overdue = self.manager.overdue(as_of="2026-06-01")
+        self.assertEqual([t.id for t in overdue], [past.id])
+
 
 if __name__ == "__main__":
     unittest.main()
