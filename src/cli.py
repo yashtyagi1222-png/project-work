@@ -9,11 +9,13 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Optional, Sequence
 
+from src.analytics import build_report
 from src.backup import create_backup, list_backups, restore_backup
 from src.config import load_config
 from src.formatting import (
     format_json_tasks,
     format_projects,
+    format_report,
     format_stats,
     format_tags,
     format_task,
@@ -316,6 +318,10 @@ def build_parser() -> argparse.ArgumentParser:
     b_list.add_argument("--dir", type=Path, default=None, help="Backup directory.")
     b_restore = backup_actions.add_parser("restore", help="Restore a snapshot into the task store.")
     b_restore.add_argument("path", type=Path, help="Backup snapshot file path.")
+
+    report_parser = subparsers.add_parser("report", help="Show a productivity analytics report.")
+    report_parser.add_argument("--as-of", default=None, help="Reference date in YYYY-MM-DD format.")
+    report_parser.add_argument("--json", action="store_true", help="Output report as JSON.")
 
     return parser
 
@@ -633,6 +639,14 @@ def _dispatch(args: argparse.Namespace, manager: TaskManager) -> int:
             dest = restore_backup(args.path, manager.store_path)
             print(f"Restored backup to: {dest}")
             return 0
+
+    if args.command == "report":
+        summary = build_report(manager, as_of=args.as_of)
+        if args.json:
+            print(json.dumps(summary, indent=2))
+            return 0
+        print(format_report(summary))
+        return 0
 
     return 1
 
