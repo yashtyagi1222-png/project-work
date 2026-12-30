@@ -519,3 +519,27 @@ class TaskManager:
             task.blocked_by.remove(blocker_id)
             self._save()
         return task
+
+    def bulk_complete(self, task_ids: Sequence[int]) -> List[int]:
+        completed_ids: List[int] = []
+        for task_id in task_ids:
+            task = self.complete(task_id)
+            if task is not None:
+                completed_ids.append(task.id)
+        return completed_ids
+
+    def bulk_archive(self, task_ids: Sequence[int]) -> List[int]:
+        archived_ids: List[int] = []
+        for task_id in task_ids:
+            task = self.archive(task_id)
+            if task is not None:
+                archived_ids.append(task.id)
+        return archived_ids
+
+    def bulk_add_tag(self, task_ids: Sequence[int], tag: str) -> List[int]:
+        updated_ids: List[int] = []
+        for task_id in task_ids:
+            task = self.add_tag(task_id, tag)
+            if task is not None:
+                updated_ids.append(task.id)
+        return updated_ids
