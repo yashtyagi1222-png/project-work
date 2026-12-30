@@ -201,6 +201,25 @@ def build_parser() -> argparse.ArgumentParser:
     show_parser.add_argument("id", type=int, help="Task ID to display.")
     show_parser.add_argument("--json", action="store_true", help="Output task details as JSON.")
 
+    subtask_parser = subparsers.add_parser("subtask", help="Manage checklist subtasks.")
+    subtask_actions = subtask_parser.add_subparsers(dest="subtask_action", required=True)
+
+    sub_add = subtask_actions.add_parser("add", help="Add a subtask to a task.")
+    sub_add.add_argument("id", type=int, help="Parent task ID.")
+    sub_add.add_argument("title", help="Subtask title.")
+
+    sub_done = subtask_actions.add_parser("done", help="Mark a subtask complete.")
+    sub_done.add_argument("id", type=int, help="Parent task ID.")
+    sub_done.add_argument("index", type=int, help="1-based subtask index.")
+
+    sub_reopen = subtask_actions.add_parser("reopen", help="Mark a subtask pending.")
+    sub_reopen.add_argument("id", type=int, help="Parent task ID.")
+    sub_reopen.add_argument("index", type=int, help="1-based subtask index.")
+
+    sub_remove = subtask_actions.add_parser("remove", help="Remove a subtask.")
+    sub_remove.add_argument("id", type=int, help="Parent task ID.")
+    sub_remove.add_argument("index", type=int, help="1-based subtask index.")
+
     return parser
 
 
@@ -394,6 +413,31 @@ def _dispatch(args: argparse.Namespace, manager: TaskManager) -> int:
             return 0
         print(format_task_detail(task))
         return 0
+
+    if args.command == "subtask":
+        if args.subtask_action == "add":
+            sub = manager.add_subtask(args.id, args.title)
+            if sub is None:
+                print(f"Task #{args.id} not found.")
+                return 1
+            print(f"Added subtask to #{args.id}: {sub.title}")
+            return 0
+        if args.subtask_action in ("done", "reopen"):
+            sub = manager.set_subtask_done(
+                args.id, args.index, done=(args.subtask_action == "done")
+            )
+            if sub is None:
+                print(f"Subtask #{args.index} on task #{args.id} not found.")
+                return 1
+            label = "Completed" if sub.done else "Reopened"
+            print(f"{label} subtask #{args.index} on #{args.id}: {sub.title}")
+            return 0
+        if args.subtask_action == "remove":
+            if not manager.remove_subtask(args.id, args.index):
+                print(f"Subtask #{args.index} on task #{args.id} not found.")
+                return 1
+            print(f"Removed subtask #{args.index} from #{args.id}.")
+            return 0
 
     return 1
 
