@@ -25,6 +25,7 @@ CSV_FIELDS = [
     "estimate_minutes",
     "logged_minutes",
     "blocked_by",
+    "project",
     "created_at",
 ]
 
@@ -60,6 +61,7 @@ def export_csv(tasks: Iterable[Task], output_path: Path | str) -> int:
             row["subtasks"] = json.dumps(row["subtasks"])
             row["estimate_minutes"] = "" if task.estimate_minutes is None else str(task.estimate_minutes)
             row["blocked_by"] = ",".join(str(bid) for bid in task.blocked_by)
+            row["project"] = task.project or ""
             writer.writerow(row)
     return len(items)
 
@@ -71,6 +73,8 @@ def import_json(manager: TaskManager, input_path: Path | str) -> int:
     if not isinstance(raw, list):
         raise ValueError("Import file must contain a JSON array of tasks.")
     count = 0
+    id_map: dict[int, int] = {}
+    pending_blockers: list[tuple[int, list[int]]] = []
     for item in raw:
         if not isinstance(item, dict) or "title" not in item:
             raise ValueError("Each imported task must be an object with a 'title' field.")
@@ -82,7 +86,12 @@ def import_json(manager: TaskManager, input_path: Path | str) -> int:
             notes=item.get("notes", ""),
             recurrence=item.get("recurrence"),
             estimate_minutes=item.get("estimate_minutes"),
+            project=item.get("project"),
         )
+        if isinstance(item.get("id"), int):
+            id_map[item["id"]] = task.id
+        if item.get("blocked_by"):
+            pending_blockers.append((task.id, [int(bid) for bid in item["blocked_by"]]))
         for sub in item.get("subtasks", []):
             if isinstance(sub, dict) and "title" in sub:
                 added = manager.add_subtask(task.id, sub["title"])
@@ -97,6 +106,10 @@ def import_json(manager: TaskManager, input_path: Path | str) -> int:
         if item.get("archived"):
             manager.archive(task.id)
         count += 1
+    for new_id, old_blockers in pending_blockers:
+        for old_bid in old_blockers:
+            if old_bid in id_map:
+                manager.add_blocker(new_id, id_map[old_bid])
     return count
 
 
@@ -104,6 +117,8 @@ def import_csv(manager: TaskManager, input_path: Path | str) -> int:
     """Append tasks from a CSV file into the given TaskManager."""
     source = Path(input_path)
     count = 0
+    id_map: dict[int, int] = {}
+    pending_blockers: list[tuple[int, list[int]]] = []
     with source.open("r", encoding="utf-8", newline="") as handle:
         reader = csv.DictReader(handle)
         if not reader.fieldnames or "title" not in reader.fieldnames:
@@ -117,6 +132,8 @@ def import_csv(manager: TaskManager, input_path: Path | str) -> int:
             estimate = int(raw_est) if raw_est else None
             raw_logged = (row.get("logged_minutes") or "").strip()
             logged = int(raw_logged) if raw_logged else 0
+            raw_blockers = (row.get("blocked_by") or "").strip()
+            blockers = [int(p) for p in raw_blockers.split(",") if p.strip()]
             task = manager.add(
                 title=row["title"],
                 priority=(row.get("priority") or "medium").strip().lower(),
@@ -125,7 +142,13 @@ def import_csv(manager: TaskManager, input_path: Path | str) -> int:
                 notes=row.get("notes") or "",
                 recurrence=row.get("recurrence") or None,
                 estimate_minutes=estimate,
+                project=(row.get("project") or None),
             )
+            raw_id = (row.get("id") or "").strip()
+            if raw_id.isdigit():
+                id_map[int(raw_id)] = task.id
+            if blockers:
+                pending_blockers.append((task.id, blockers))
             for sub in subtasks:
                 if isinstance(sub, dict) and "title" in sub:
                     added = manager.add_subtask(task.id, sub["title"])
@@ -139,6 +162,10 @@ def import_csv(manager: TaskManager, input_path: Path | str) -> int:
             if _parse_bool(row.get("archived", "")):
                 manager.archive(task.id)
             count += 1
+    for new_id, old_blockers in pending_blockers:
+        for old_bid in old_blockers:
+            if old_bid in id_map:
+                manager.add_blocker(new_id, id_map[old_bid])
     return count
 
 
