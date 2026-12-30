@@ -375,3 +375,25 @@ class TaskManager:
         self.tasks.append(clone)
         self._save()
         return clone
+
+    def add_tag(self, task_id: int, tag: str) -> Optional[Task]:
+        task = self.get(task_id)
+        if task is None:
+            return None
+        cleaned = tag.strip().lower()
+        if not cleaned:
+            raise ValueError("Tag cannot be empty.")
+        if cleaned not in task.tags:
+            task.tags.append(cleaned)
+            self._save()
+        return task
+
+    def remove_tag(self, task_id: int, tag: str) -> Optional[Task]:
+        task = self.get(task_id)
+        if task is None:
+            return None
+        cleaned = tag.strip().lower()
+        if cleaned in task.tags:
+            task.tags.remove(cleaned)
+            self._save()
+        return task
