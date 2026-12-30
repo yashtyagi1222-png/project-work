@@ -65,6 +65,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help=f"Path to the JSON task file (default: {DEFAULT_STORE}).",
     )
+    parser.add_argument(
+        "--history",
+        type=Path,
+        default=None,
+        help="Optional JSONL audit history log path.",
+    )
 
     subparsers = parser.add_subparsers(dest="command", required=True)
 
@@ -420,6 +426,10 @@ def build_parser() -> argparse.ArgumentParser:
     comp_parser = subparsers.add_parser("completion", help="Generate shell completion scripts.")
     comp_parser.add_argument("shell", choices=("bash", "zsh"), help="Target shell.")
 
+    hist_parser = subparsers.add_parser("history", help="Show audit log events.")
+    hist_parser.add_argument("--limit", type=int, default=20, help="Maximum entries to display.")
+    hist_parser.add_argument("--json", action="store_true", help="Output events as JSON.")
+
     return parser
 
 
@@ -433,7 +443,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             args.priority = config.default_priority
         if args.command == "list" and args.sort is None:
             args.sort = config.default_sort
-        manager = TaskManager(store_path)
+        manager = TaskManager(store_path, history_path=args.history)
         return _dispatch(args, manager)
     except json.JSONDecodeError as exc:
         print(f"Error: invalid JSON file ({exc.msg}).", file=sys.stderr)
@@ -872,6 +882,20 @@ def _dispatch(args: argparse.Namespace, manager: TaskManager) -> int:
 
     if args.command == "completion":
         print(generate_completion(args.shell), end="")
+        return 0
+
+    if args.command == "history":
+        log_path = args.history if args.history is not None else DEFAULT_HISTORY_PATH
+        entries = read_history(log_path, limit=args.limit)
+        if args.json:
+            print(json.dumps(entries, indent=2))
+            return 0
+        if not entries:
+            print("No history entries.")
+            return 0
+        for entry in entries:
+            tid = f"#{entry['task_id']}" if entry.get("task_id") is not None else "-"
+            print(f"{entry['timestamp']} [{entry['event']}] {tid} {entry.get('detail', '')}")
         return 0
 
     return 1
