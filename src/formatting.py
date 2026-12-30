@@ -15,6 +15,8 @@ def format_task(task: Task) -> str:
     extras = []
     if task.archived:
         extras.append("archived")
+    if task.project:
+        extras.append(f"@{task.project}")
     if task.due_date:
         extras.append(f"due:{task.due_date}")
     if task.recurrence:
@@ -43,6 +45,7 @@ def format_task_detail(task: Task) -> str:
         f"Title: {task.title}",
         f"Status: {'completed' if task.done else 'pending'}",
         f"Priority: {task.priority}",
+        f"Project: {task.project or '-'}",
         f"Due date: {task.due_date or '-'}",
         f"Recurrence: {task.recurrence or '-'}",
         f"Estimate: {estimate}",
@@ -83,6 +86,32 @@ def format_tags(counts: Mapping[str, int]) -> str:
     if not counts:
         return "No tags found."
     return "\n".join(f"#{tag}: {count}" for tag, count in counts.items())
+
+
+def format_projects(counts: Mapping[str, int]) -> str:
+    """Format project counts as plain text lines."""
+    if not counts:
+        return "No projects found."
+    return "\n".join(f"@{project}: {count}" for project, count in counts.items())
+
+
+def format_report(report: Mapping[str, object]) -> str:
+    """Format a productivity report as plain text lines."""
+    lines = [
+        f"Total: {report['total']} ({report['completion_rate_pct']}% complete)",
+        f"Completed: {report['completed']} | Pending: {report['pending']} | Archived: {report['archived']}",
+        f"Blocked: {report['blocked']} | Overdue: {report['overdue']}",
+        f"Time: {report['total_logged_minutes']}m logged / {report['total_estimate_minutes']}m estimated",
+    ]
+    by_project = report.get("by_project", {})
+    if isinstance(by_project, Mapping) and by_project:
+        lines.append("Projects:")
+        for name, data in by_project.items():
+            if isinstance(data, Mapping):
+                lines.append(
+                    f"  {name}: {data['completed']}/{data['total']} completed"
+                )
+    return "\n".join(lines)
 
 
 def format_json_tasks(tasks: Iterable[Task]) -> str:
