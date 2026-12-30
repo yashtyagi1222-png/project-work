@@ -15,6 +15,7 @@ from src.validation import (
     VALID_PRIORITIES,
     VALID_RECURRENCES,
     VALID_SORT_KEYS,
+    normalize_project,
     normalize_tags,
     validate_due_date,
     validate_non_negative_int,
@@ -71,6 +72,7 @@ class Task:
     estimate_minutes: Optional[int] = None
     logged_minutes: int = 0
     blocked_by: List[int] = field(default_factory=list)
+    project: Optional[str] = None
     created_at: str = ""
 
     def __post_init__(self) -> None:
@@ -82,6 +84,7 @@ class Task:
         if self.estimate_minutes is not None:
             validate_non_negative_int(self.estimate_minutes, "estimate_minutes")
         validate_non_negative_int(self.logged_minutes, "logged_minutes")
+        self.project = normalize_project(self.project)
         self.blocked_by = sorted({int(bid) for bid in (self.blocked_by or []) if int(bid) != self.id})
         self.subtasks = [
             item if isinstance(item, Subtask) else Subtask(**item)
@@ -130,6 +133,7 @@ class TaskManager:
         notes: str = "",
         recurrence: Optional[str] = None,
         estimate_minutes: Optional[int] = None,
+        project: Optional[str] = None,
     ) -> Task:
         cleaned = validate_title(title)
         next_id = max((task.id for task in self.tasks), default=0) + 1
@@ -142,6 +146,7 @@ class TaskManager:
             notes=notes,
             recurrence=recurrence,
             estimate_minutes=estimate_minutes,
+            project=project,
         )
         self.tasks.append(task)
         self._save()
@@ -156,11 +161,13 @@ class TaskManager:
         include_archived: bool = False,
         due_before: Optional[str] = None,
         ready_only: bool = False,
+        project: Optional[str] = None,
     ) -> List[Task]:
         if priority is not None:
             validate_priority(priority)
         validate_sort_key(sort_by)
         cutoff = validate_due_date(due_before) if due_before is not None else None
+        target_project = normalize_project(project) if project is not None else None
         results = list(self.tasks)
         if not include_archived:
             results = [task for task in results if not task.archived]
@@ -173,6 +180,8 @@ class TaskManager:
         if tag is not None:
             target = tag.strip().lower()
             results = [task for task in results if target in task.tags]
+        if target_project is not None:
+            results = [task for task in results if task.project == target_project]
         if cutoff is not None:
             results = [
                 task
@@ -199,6 +208,7 @@ class TaskManager:
         notes: Optional[str] = None,
         recurrence: Optional[str] = None,
         estimate_minutes: Optional[int] = None,
+        project: Optional[str] = None,
     ) -> Optional[Task]:
         if priority is not None:
             validate_priority(priority)
@@ -206,6 +216,7 @@ class TaskManager:
         validated_recur = validate_recurrence(recurrence) if recurrence is not None else None
         if estimate_minutes is not None:
             validate_non_negative_int(estimate_minutes, "estimate_minutes")
+        validated_project = normalize_project(project) if project is not None else None
         for task in self.tasks:
             if task.id == task_id:
                 if title is not None:
@@ -222,6 +233,8 @@ class TaskManager:
                     task.recurrence = validated_recur
                 if estimate_minutes is not None:
                     task.estimate_minutes = estimate_minutes
+                if project is not None:
+                    task.project = validated_project
                 self._save()
                 return task
         return None
@@ -243,6 +256,7 @@ class TaskManager:
                         recurrence=task.recurrence,
                         subtasks=[Subtask(title=sub.title) for sub in task.subtasks],
                         estimate_minutes=task.estimate_minutes,
+                        project=task.project,
                     )
                     self.tasks.append(follow_up)
                 self._save()
@@ -370,6 +384,15 @@ class TaskManager:
                 counts[tag] = counts.get(tag, 0) + 1
         return dict(sorted(counts.items()))
 
+    def project_counts(self, include_archived: bool = False) -> dict:
+        counts: dict[str, int] = {}
+        for task in self.tasks:
+            if not include_archived and task.archived:
+                continue
+            if task.project:
+                counts[task.project] = counts.get(task.project, 0) + 1
+        return dict(sorted(counts.items()))
+
     def add_subtask(self, task_id: int, title: str) -> Optional[Subtask]:
         task = self.get(task_id)
         if task is None:
@@ -411,6 +434,7 @@ class TaskManager:
             recurrence=source.recurrence,
             subtasks=[Subtask(title=sub.title) for sub in source.subtasks],
             estimate_minutes=source.estimate_minutes,
+            project=source.project,
         )
         self.tasks.append(clone)
         self._save()
