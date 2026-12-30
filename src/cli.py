@@ -323,6 +323,16 @@ def build_parser() -> argparse.ArgumentParser:
     report_parser.add_argument("--as-of", default=None, help="Reference date in YYYY-MM-DD format.")
     report_parser.add_argument("--json", action="store_true", help="Output report as JSON.")
 
+    bulk_parser = subparsers.add_parser("bulk", help="Apply an action to multiple tasks.")
+    bulk_actions = bulk_parser.add_subparsers(dest="bulk_action", required=True)
+    bulk_done = bulk_actions.add_parser("done", help="Mark multiple tasks complete.")
+    bulk_done.add_argument("ids", type=int, nargs="+", help="Task IDs.")
+    bulk_archive = bulk_actions.add_parser("archive", help="Archive multiple tasks.")
+    bulk_archive.add_argument("ids", type=int, nargs="+", help="Task IDs.")
+    bulk_tag = bulk_actions.add_parser("tag", help="Add a tag to multiple tasks.")
+    bulk_tag.add_argument("tag", help="Tag name to add.")
+    bulk_tag.add_argument("ids", type=int, nargs="+", help="Task IDs.")
+
     return parser
 
 
@@ -647,6 +657,20 @@ def _dispatch(args: argparse.Namespace, manager: TaskManager) -> int:
             return 0
         print(format_report(summary))
         return 0
+
+    if args.command == "bulk":
+        if args.bulk_action == "done":
+            ids = manager.bulk_complete(args.ids)
+            print(f"Completed {len(ids)} task(s): {', '.join(f'#{i}' for i in ids) or '-'}")
+            return 0
+        if args.bulk_action == "archive":
+            ids = manager.bulk_archive(args.ids)
+            print(f"Archived {len(ids)} task(s): {', '.join(f'#{i}' for i in ids) or '-'}")
+            return 0
+        if args.bulk_action == "tag":
+            ids = manager.bulk_add_tag(args.ids, args.tag)
+            print(f"Tagged {len(ids)} task(s) with #{args.tag.strip().lower()}.")
+            return 0
 
     return 1
 
