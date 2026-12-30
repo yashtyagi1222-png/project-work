@@ -2,6 +2,17 @@
 
 All notable changes to `project-work` are documented in this file.
 
+## [0.4.0] - 2026-12-30
+
+### Added
+- Atomic JSON store writes via temporary file and `os.replace`.
+- `notes` field on `Task` with `--notes` support in `add`/`edit` and note matching in `search`.
+- Archiving workflow (`archived` flag, `archive`, `unarchive`, `archive --completed`, `--archived` filter on `list` and `tags`, archived count in `stats`).
+- `--due-before` filtering on `list`, `tags` count command, and `show` detail view.
+- Dedicated `src/formatting.py` module and `--json` output across `list`, `search`, `overdue`, `stats`, and `show`.
+- CSV import helper (`import_csv`) and CLI `import --format csv`.
+- Expanded test suite covering formatting, CSV import, atomic saves, notes, archiving, and new CLI commands (29 passing tests).
+
 ## [0.3.0] - 2026-12-30
 
 ### Added
