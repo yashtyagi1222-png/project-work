@@ -11,7 +11,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import List, Optional, Sequence
 
-from src.queries import filter_tasks
+from src.queries import filter_tasks, search_tasks
 from src.validation import (
     VALID_PRIORITIES,
     VALID_RECURRENCES,
@@ -259,14 +259,23 @@ class TaskManager:
         return False
 
     def search(self, query: str) -> List[Task]:
-        needle = query.strip().lower()
-        if not needle:
-            return []
-        return [
-            task
-            for task in self.tasks
-            if needle in task.title.lower() or needle in task.notes.lower()
-        ]
+        return search_tasks(self.tasks, query)
+
+    def find(
+        self,
+        query: str,
+        *,
+        use_regex: bool = False,
+        tag: Optional[str] = None,
+        project: Optional[str] = None,
+    ) -> List[Task]:
+        return search_tasks(
+            self.tasks,
+            query,
+            use_regex=use_regex,
+            tag=tag,
+            project=project,
+        )
 
     def archive(self, task_id: int) -> Optional[Task]:
         for task in self.tasks:
