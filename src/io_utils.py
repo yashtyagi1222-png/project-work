@@ -22,6 +22,9 @@ CSV_FIELDS = [
     "archived",
     "recurrence",
     "subtasks",
+    "estimate_minutes",
+    "logged_minutes",
+    "blocked_by",
     "created_at",
 ]
 
@@ -55,6 +58,8 @@ def export_csv(tasks: Iterable[Task], output_path: Path | str) -> int:
             row["due_date"] = task.due_date or ""
             row["recurrence"] = task.recurrence or ""
             row["subtasks"] = json.dumps(row["subtasks"])
+            row["estimate_minutes"] = "" if task.estimate_minutes is None else str(task.estimate_minutes)
+            row["blocked_by"] = ",".join(str(bid) for bid in task.blocked_by)
             writer.writerow(row)
     return len(items)
 
@@ -76,12 +81,16 @@ def import_json(manager: TaskManager, input_path: Path | str) -> int:
             tags=item.get("tags", []),
             notes=item.get("notes", ""),
             recurrence=item.get("recurrence"),
+            estimate_minutes=item.get("estimate_minutes"),
         )
         for sub in item.get("subtasks", []):
             if isinstance(sub, dict) and "title" in sub:
                 added = manager.add_subtask(task.id, sub["title"])
                 if added and sub.get("done"):
                     manager.set_subtask_done(task.id, len(task.subtasks), done=True)
+        logged = int(item.get("logged_minutes", 0) or 0)
+        if logged > 0:
+            manager.log_time(task.id, logged)
         if item.get("done"):
             task.done = True
             manager._save()
@@ -104,6 +113,10 @@ def import_csv(manager: TaskManager, input_path: Path | str) -> int:
             tags = [part.strip() for part in raw_tags.split(",") if part.strip()]
             raw_subs = (row.get("subtasks") or "").strip()
             subtasks = json.loads(raw_subs) if raw_subs else []
+            raw_est = (row.get("estimate_minutes") or "").strip()
+            estimate = int(raw_est) if raw_est else None
+            raw_logged = (row.get("logged_minutes") or "").strip()
+            logged = int(raw_logged) if raw_logged else 0
             task = manager.add(
                 title=row["title"],
                 priority=(row.get("priority") or "medium").strip().lower(),
@@ -111,12 +124,15 @@ def import_csv(manager: TaskManager, input_path: Path | str) -> int:
                 tags=tags,
                 notes=row.get("notes") or "",
                 recurrence=row.get("recurrence") or None,
+                estimate_minutes=estimate,
             )
             for sub in subtasks:
                 if isinstance(sub, dict) and "title" in sub:
                     added = manager.add_subtask(task.id, sub["title"])
                     if added and sub.get("done"):
                         manager.set_subtask_done(task.id, len(task.subtasks), done=True)
+            if logged > 0:
+                manager.log_time(task.id, logged)
             if _parse_bool(row.get("done", "")):
                 task.done = True
                 manager._save()
