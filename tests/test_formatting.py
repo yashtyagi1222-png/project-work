@@ -10,7 +10,7 @@ from src.formatting import (
     format_task,
     format_task_detail,
 )
-from src.task_manager import Task
+from src.task_manager import Subtask, Task
 
 
 class TestFormatting(unittest.TestCase):
@@ -24,6 +24,8 @@ class TestFormatting(unittest.TestCase):
             tags=["docs", "release"],
             notes="Double-check CLI examples",
             archived=True,
+            recurrence="weekly",
+            subtasks=[Subtask(title="Intro", done=True), Subtask(title="Examples", done=False)],
             created_at="2026-12-30T00:00:00+00:00",
         )
 
@@ -32,12 +34,17 @@ class TestFormatting(unittest.TestCase):
         self.assertIn("[x] #1 (high): Write docs", line)
         self.assertIn("archived", line)
         self.assertIn("due:2026-12-31", line)
+        self.assertIn("every:weekly", line)
+        self.assertIn("sub:1/2", line)
         self.assertIn("#docs #release", line)
 
         detail = format_task_detail(self.task)
         self.assertIn("Status: completed", detail)
+        self.assertIn("Recurrence: weekly", detail)
         self.assertIn("Archived: yes", detail)
         self.assertIn("Notes: Double-check CLI examples", detail)
+        self.assertIn("1. [x] Intro", detail)
+        self.assertIn("2. [ ] Examples", detail)
 
     def test_format_stats_tags_and_json(self) -> None:
         stats_text = format_stats(

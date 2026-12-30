@@ -188,6 +188,66 @@ class TestCLI(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("Imported 2 task(s)", buf.getvalue())
 
+    def test_recur_subtask_dup_tag_markdown_and_config(self) -> None:
+        import json
+
+        cfg_path = Path(self._tmp.name) / "taskrc.json"
+        cfg_store = str(Path(self._tmp.name) / "cfg_tasks.json")
+        cfg_path.write_text(
+            json.dumps({"store": cfg_store, "default_priority": "high", "default_sort": "due_date"}),
+            encoding="utf-8",
+        )
+
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            code = main(["--config", str(cfg_path), "add", "Weekly review", "--due", "2026-12-01", "--recur", "weekly"])
+        self.assertEqual(code, 0)
+        self.assertIn("(high): Weekly review", buf.getvalue())
+
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            code = main(["--store", cfg_store, "subtask", "add", "1", "Collect metrics"])
+        self.assertEqual(code, 0)
+
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            code = main(["--store", cfg_store, "subtask", "done", "1", "1"])
+        self.assertEqual(code, 0)
+
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            code = main(["--store", cfg_store, "tag", "add", "1", "weekly"])
+        self.assertEqual(code, 0)
+        self.assertIn("weekly", buf.getvalue())
+
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            code = main(["--store", cfg_store, "dup", "1"])
+        self.assertEqual(code, 0)
+        self.assertIn("#1 -> #2", buf.getvalue())
+
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            code = main(["--store", cfg_store, "tag", "remove", "2", "weekly"])
+        self.assertEqual(code, 0)
+
+        md_path = Path(self._tmp.name) / "export.md"
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            code = main(["--store", cfg_store, "export", str(md_path), "--format", "md"])
+        self.assertEqual(code, 0)
+        self.assertIn("every:weekly", md_path.read_text(encoding="utf-8"))
+
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            code = main(["--store", cfg_store, "subtask", "reopen", "1", "1"])
+        self.assertEqual(code, 0)
+
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            code = main(["--store", cfg_store, "subtask", "remove", "1", "1"])
+        self.assertEqual(code, 0)
+
 
 if __name__ == "__main__":
     unittest.main()
