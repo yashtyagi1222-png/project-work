@@ -4,6 +4,9 @@ import json
 import unittest
 
 from src.formatting import (
+    format_agenda,
+    format_board,
+    format_dependency_summary,
     format_json_tasks,
     format_projects,
     format_report,
@@ -11,6 +14,7 @@ from src.formatting import (
     format_tags,
     format_task,
     format_task_detail,
+    format_views,
 )
 from src.task_manager import Subtask, Task
 
@@ -100,6 +104,26 @@ class TestFormatting(unittest.TestCase):
 
         parsed = json.loads(format_json_tasks([self.task]))
         self.assertEqual(parsed[0]["title"], "Write docs")
+
+    def test_agenda_deps_views_board_and_color(self) -> None:
+        colored = format_task(self.task, use_color=True)
+        self.assertIn("\033[31mhigh\033[0m", colored)
+        agenda_text = format_agenda({"today": [self.task]})
+        self.assertIn("Today (1):", agenda_text)
+        self.assertEqual(format_agenda({}), "No pending tasks.")
+
+        deps_text = format_dependency_summary(
+            {"max_depth": 3, "roots": [1], "leaves": [3], "blocked": [2, 3]}
+        )
+        self.assertIn("Max depth: 3", deps_text)
+        self.assertIn("Blocked: #2, #3", deps_text)
+
+        self.assertEqual(format_views({}), "No views saved.")
+        self.assertIn("focus: sort=priority", format_views({"focus": {"sort_by": "priority"}}))
+
+        board = format_board([self.task], [], [])
+        self.assertIn("== TODO (1) ==", board)
+        self.assertIn("(empty)", board)
 
 
 if __name__ == "__main__":
