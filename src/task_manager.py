@@ -340,6 +340,21 @@ class TaskManager:
         ]
         return sorted(results, key=lambda task: (task.due_date or "", task.id))
 
+    def due_soon(self, days: int = 7, as_of: Optional[str] = None) -> List[Task]:
+        validate_non_negative_int(days, "days")
+        start_str = validate_due_date(as_of) if as_of is not None else date.today().isoformat()
+        start = date.fromisoformat(start_str)
+        end_str = (start + timedelta(days=days)).isoformat()
+        results = [
+            task
+            for task in self.tasks
+            if not task.done
+            and not task.archived
+            and task.due_date is not None
+            and start_str <= task.due_date <= end_str
+        ]
+        return sorted(results, key=lambda task: (task.due_date or "", task.id))
+
     def get(self, task_id: int) -> Optional[Task]:
         for task in self.tasks:
             if task.id == task_id:
