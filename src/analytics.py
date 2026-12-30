@@ -90,3 +90,45 @@ def completion_by_date(manager: TaskManager) -> dict:
             day = task.completed_at[:10]
             counts[day] = counts.get(day, 0) + 1
     return dict(sorted(counts.items()))
+
+
+def dependency_summary(manager: TaskManager) -> dict:
+    """Summarize task dependency structure: roots, leaves, blocked, and max depth."""
+    active = manager.list_tasks(include_archived=False)
+    active_ids = {task.id for task in active}
+    dependents: dict[int, list[int]] = {task.id: [] for task in active}
+    for task in active:
+        for bid in task.blocked_by:
+            if bid in active_ids:
+                dependents[bid].append(task.id)
+
+    roots = sorted(
+        task.id for task in active if not any(bid in active_ids for bid in task.blocked_by)
+    )
+    leaves = sorted(tid for tid, deps in dependents.items() if not deps)
+    blocked = sorted(task.id for task in active if not task.done and manager.is_blocked(task))
+
+    memo: dict[int, int] = {}
+
+    def depth(tid: int, seen: set[int]) -> int:
+        if tid in memo:
+            return memo[tid]
+        if tid in seen:
+            return 0
+        task = manager.get(tid)
+        if task is None:
+            return 0
+        seen.add(tid)
+        parents = [bid for bid in task.blocked_by if bid in active_ids]
+        val = 1 + max((depth(pid, seen) for pid in parents), default=0)
+        seen.remove(tid)
+        memo[tid] = val
+        return val
+
+    max_depth = max((depth(task.id, set()) for task in active), default=0)
+    return {
+        "roots": roots,
+        "leaves": leaves,
+        "blocked": blocked,
+        "max_depth": max_depth,
+    }
