@@ -59,10 +59,42 @@ class TaskManager:
         self._save()
         return task
 
-    def list_tasks(self, show_done: bool = True) -> List[Task]:
-        if show_done:
-            return list(self.tasks)
-        return [task for task in self.tasks if not task.done]
+    def list_tasks(
+        self,
+        show_done: bool = True,
+        priority: Optional[str] = None,
+    ) -> List[Task]:
+        if priority is not None and priority not in VALID_PRIORITIES:
+            raise ValueError(
+                f"Invalid priority '{priority}'. Choose from: {', '.join(VALID_PRIORITIES)}."
+            )
+        results = self.tasks if show_done else [task for task in self.tasks if not task.done]
+        if priority is not None:
+            results = [task for task in results if task.priority == priority]
+        return list(results)
+
+    def edit(
+        self,
+        task_id: int,
+        title: Optional[str] = None,
+        priority: Optional[str] = None,
+    ) -> Optional[Task]:
+        if priority is not None and priority not in VALID_PRIORITIES:
+            raise ValueError(
+                f"Invalid priority '{priority}'. Choose from: {', '.join(VALID_PRIORITIES)}."
+            )
+        for task in self.tasks:
+            if task.id == task_id:
+                if title is not None:
+                    cleaned = title.strip()
+                    if not cleaned:
+                        raise ValueError("Task title cannot be empty.")
+                    task.title = cleaned
+                if priority is not None:
+                    task.priority = priority
+                self._save()
+                return task
+        return None
 
     def complete(self, task_id: int) -> Optional[Task]:
         for task in self.tasks:
