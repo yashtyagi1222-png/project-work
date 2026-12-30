@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import html
 import json
 from dataclasses import asdict
 from pathlib import Path
@@ -147,4 +148,45 @@ def export_markdown(tasks: Iterable[Task], output_path: Path | str) -> int:
     destination = Path(output_path)
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return len(items)
+
+
+def export_html(tasks: Iterable[Task], output_path: Path | str) -> int:
+    """Write tasks as a standalone HTML table report and return the exported count."""
+    items = list(tasks)
+    rows = []
+    for task in items:
+        status = "Done" if task.done else "Pending"
+        tags = html.escape(", ".join(task.tags) or "-")
+        due = html.escape(task.due_date or "-")
+        time_info = f"{task.logged_minutes}m / {task.estimate_minutes}m" if task.estimate_minutes is not None else f"{task.logged_minutes}m"
+        rows.append(
+            "<tr>"
+            f"<td>#{task.id}</td>"
+            f"<td>{html.escape(task.title)}</td>"
+            f"<td>{status}</td>"
+            f"<td>{html.escape(task.priority)}</td>"
+            f"<td>{due}</td>"
+            f"<td>{tags}</td>"
+            f"<td>{html.escape(time_info)}</td>"
+            "</tr>"
+        )
+    doc = (
+        "<!doctype html>\n"
+        "<html lang=\"en\"><head><meta charset=\"utf-8\">"
+        "<title>Task Report</title>"
+        "<style>body{font-family:system-ui,sans-serif;margin:2rem}"
+        "table{border-collapse:collapse;width:100%}"
+        "th,td{border:1px solid #d0d7de;padding:.5rem .75rem;text-align:left}"
+        "th{background:#f6f8fa}</style></head>"
+        "<body><h1>Tasks</h1><table><thead><tr>"
+        "<th>ID</th><th>Title</th><th>Status</th><th>Priority</th>"
+        "<th>Due</th><th>Tags</th><th>Time</th>"
+        "</tr></thead><tbody>"
+        + "\n".join(rows)
+        + "</tbody></table></body></html>\n"
+    )
+    destination = Path(output_path)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(doc, encoding="utf-8")
     return len(items)
