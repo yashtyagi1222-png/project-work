@@ -6,7 +6,7 @@ import argparse
 from pathlib import Path
 from typing import Optional, Sequence
 
-from src.task_manager import DEFAULT_STORE, TaskManager
+from src.task_manager import DEFAULT_STORE, VALID_PRIORITIES, TaskManager
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -22,12 +22,24 @@ def build_parser() -> argparse.ArgumentParser:
 
     add_parser = subparsers.add_parser("add", help="Add a new task.")
     add_parser.add_argument("title", help="Title of the task.")
+    add_parser.add_argument(
+        "--priority",
+        choices=VALID_PRIORITIES,
+        default="medium",
+        help="Priority level for the task (default: medium).",
+    )
 
     list_parser = subparsers.add_parser("list", help="List tasks.")
     list_parser.add_argument(
         "--pending",
         action="store_true",
         help="Show only incomplete tasks.",
+    )
+    list_parser.add_argument(
+        "--priority",
+        choices=VALID_PRIORITIES,
+        default=None,
+        help="Filter tasks by priority level.",
     )
 
     done_parser = subparsers.add_parser("done", help="Mark a task as complete.")
@@ -39,24 +51,28 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def format_task(task) -> str:
+    status = "x" if task.done else " "
+    return f"[{status}] #{task.id} ({task.priority}): {task.title}"
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     manager = TaskManager(args.store)
 
     if args.command == "add":
-        task = manager.add(args.title)
-        print(f"Added #{task.id}: {task.title}")
+        task = manager.add(args.title, priority=args.priority)
+        print(f"Added #{task.id} ({task.priority}): {task.title}")
         return 0
 
     if args.command == "list":
-        tasks = manager.list_tasks(show_done=not args.pending)
+        tasks = manager.list_tasks(show_done=not args.pending, priority=args.priority)
         if not tasks:
             print("No tasks found.")
             return 0
         for task in tasks:
-            status = "x" if task.done else " "
-            print(f"[{status}] #{task.id}: {task.title}")
+            print(format_task(task))
         return 0
 
     if args.command == "done":
