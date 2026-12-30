@@ -389,6 +389,9 @@ def build_parser() -> argparse.ArgumentParser:
     deps_parser = subparsers.add_parser("deps", help="Show dependency graph summary.")
     deps_parser.add_argument("--json", action="store_true", help="Output summary as JSON.")
 
+    board_parser = subparsers.add_parser("board", help="Display a simple text Kanban board.")
+    board_parser.add_argument("--project", default=None, help="Filter board by project name.")
+
     return parser
 
 
@@ -783,6 +786,14 @@ def _dispatch(args: argparse.Namespace, manager: TaskManager) -> int:
             print(json.dumps(summary, indent=2))
             return 0
         print(format_dependency_summary(summary))
+        return 0
+
+    if args.command == "board":
+        tasks = manager.list_tasks(include_archived=False, project=args.project)
+        todo = [t for t in tasks if not t.done and not manager.is_blocked(t)]
+        blocked = [t for t in tasks if not t.done and manager.is_blocked(t)]
+        done = [t for t in tasks if t.done]
+        print(format_board(todo, blocked, done))
         return 0
 
     return 1
