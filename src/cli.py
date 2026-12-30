@@ -220,6 +220,18 @@ def build_parser() -> argparse.ArgumentParser:
     sub_remove.add_argument("id", type=int, help="Parent task ID.")
     sub_remove.add_argument("index", type=int, help="1-based subtask index.")
 
+    dup_parser = subparsers.add_parser("dup", help="Duplicate an existing task.")
+    dup_parser.add_argument("id", type=int, help="Task ID to clone.")
+
+    tag_parser = subparsers.add_parser("tag", help="Add or remove a single tag on a task.")
+    tag_actions = tag_parser.add_subparsers(dest="tag_action", required=True)
+    tag_add = tag_actions.add_parser("add", help="Add a tag to a task.")
+    tag_add.add_argument("id", type=int, help="Task ID.")
+    tag_add.add_argument("tag", help="Tag name to add.")
+    tag_rm = tag_actions.add_parser("remove", help="Remove a tag from a task.")
+    tag_rm.add_argument("id", type=int, help="Task ID.")
+    tag_rm.add_argument("tag", help="Tag name to remove.")
+
     return parser
 
 
@@ -438,6 +450,28 @@ def _dispatch(args: argparse.Namespace, manager: TaskManager) -> int:
                 return 1
             print(f"Removed subtask #{args.index} from #{args.id}.")
             return 0
+
+    if args.command == "dup":
+        clone = manager.duplicate(args.id)
+        if clone is None:
+            print(f"Task #{args.id} not found.")
+            return 1
+        print(f"Duplicated #{args.id} -> #{clone.id}: {clone.title}")
+        return 0
+
+    if args.command == "tag":
+        if args.tag_action == "add":
+            task = manager.add_tag(args.id, args.tag)
+            verb = "Updated"
+        else:
+            task = manager.remove_tag(args.id, args.tag)
+            verb = "Updated"
+        if task is None:
+            print(f"Task #{args.id} not found.")
+            return 1
+        tag_str = ", ".join(task.tags) if task.tags else "-"
+        print(f"{verb} tags on #{task.id}: {tag_str}")
+        return 0
 
     return 1
 
