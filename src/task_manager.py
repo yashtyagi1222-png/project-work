@@ -17,6 +17,8 @@ from src.validation import (
     VALID_SORT_KEYS,
     normalize_tags,
     validate_due_date,
+    validate_non_negative_int,
+    validate_positive_int,
     validate_priority,
     validate_recurrence,
     validate_sort_key,
@@ -66,6 +68,8 @@ class Task:
     archived: bool = False
     recurrence: Optional[str] = None
     subtasks: List[Subtask] = field(default_factory=list)
+    estimate_minutes: Optional[int] = None
+    logged_minutes: int = 0
     created_at: str = ""
 
     def __post_init__(self) -> None:
@@ -74,6 +78,9 @@ class Task:
         self.tags = normalize_tags(self.tags)
         self.notes = self.notes.strip() if self.notes else ""
         self.recurrence = validate_recurrence(self.recurrence)
+        if self.estimate_minutes is not None:
+            validate_non_negative_int(self.estimate_minutes, "estimate_minutes")
+        validate_non_negative_int(self.logged_minutes, "logged_minutes")
         self.subtasks = [
             item if isinstance(item, Subtask) else Subtask(**item)
             for item in (self.subtasks or [])
@@ -120,6 +127,7 @@ class TaskManager:
         tags: Optional[Sequence[str]] = None,
         notes: str = "",
         recurrence: Optional[str] = None,
+        estimate_minutes: Optional[int] = None,
     ) -> Task:
         cleaned = validate_title(title)
         next_id = max((task.id for task in self.tasks), default=0) + 1
@@ -131,6 +139,7 @@ class TaskManager:
             tags=list(tags) if tags else [],
             notes=notes,
             recurrence=recurrence,
+            estimate_minutes=estimate_minutes,
         )
         self.tasks.append(task)
         self._save()
@@ -184,11 +193,14 @@ class TaskManager:
         tags: Optional[Sequence[str]] = None,
         notes: Optional[str] = None,
         recurrence: Optional[str] = None,
+        estimate_minutes: Optional[int] = None,
     ) -> Optional[Task]:
         if priority is not None:
             validate_priority(priority)
         validated_due = validate_due_date(due_date) if due_date is not None else None
         validated_recur = validate_recurrence(recurrence) if recurrence is not None else None
+        if estimate_minutes is not None:
+            validate_non_negative_int(estimate_minutes, "estimate_minutes")
         for task in self.tasks:
             if task.id == task_id:
                 if title is not None:
@@ -203,6 +215,8 @@ class TaskManager:
                     task.notes = notes.strip()
                 if recurrence is not None:
                     task.recurrence = validated_recur
+                if estimate_minutes is not None:
+                    task.estimate_minutes = estimate_minutes
                 self._save()
                 return task
         return None
@@ -223,6 +237,7 @@ class TaskManager:
                         notes=task.notes,
                         recurrence=task.recurrence,
                         subtasks=[Subtask(title=sub.title) for sub in task.subtasks],
+                        estimate_minutes=task.estimate_minutes,
                     )
                     self.tasks.append(follow_up)
                 self._save()
