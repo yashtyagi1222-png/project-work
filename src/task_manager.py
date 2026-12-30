@@ -129,6 +129,7 @@ class TaskManager:
         tag: Optional[str] = None,
         sort_by: str = "id",
         include_archived: bool = False,
+        due_before: Optional[str] = None,
     ) -> List[Task]:
         if priority is not None and priority not in VALID_PRIORITIES:
             raise ValueError(
@@ -138,6 +139,7 @@ class TaskManager:
             raise ValueError(
                 f"Invalid sort key '{sort_by}'. Choose from: id, priority, due_date."
             )
+        cutoff = _validate_due_date(due_before) if due_before is not None else None
         results = list(self.tasks)
         if not include_archived:
             results = [task for task in results if not task.archived]
@@ -148,6 +150,12 @@ class TaskManager:
         if tag is not None:
             target = tag.strip().lower()
             results = [task for task in results if target in task.tags]
+        if cutoff is not None:
+            results = [
+                task
+                for task in results
+                if task.due_date is not None and task.due_date <= cutoff
+            ]
         if sort_by == "priority":
             rank = {"high": 0, "medium": 1, "low": 2}
             return sorted(results, key=lambda task: (rank[task.priority], task.id))
@@ -285,3 +293,18 @@ class TaskManager:
             and task.due_date < cutoff
         ]
         return sorted(results, key=lambda task: (task.due_date or "", task.id))
+
+    def get(self, task_id: int) -> Optional[Task]:
+        for task in self.tasks:
+            if task.id == task_id:
+                return task
+        return None
+
+    def tag_counts(self, include_archived: bool = False) -> dict:
+        counts: dict[str, int] = {}
+        for task in self.tasks:
+            if not include_archived and task.archived:
+                continue
+            for tag in task.tags:
+                counts[tag] = counts.get(tag, 0) + 1
+        return dict(sorted(counts.items()))
