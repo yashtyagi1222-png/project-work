@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from dataclasses import asdict
 from pathlib import Path
 from typing import Optional, Sequence
 
@@ -185,6 +186,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="Include archived tasks when counting tags.",
     )
 
+    show_parser = subparsers.add_parser("show", help="Show full details for a single task.")
+    show_parser.add_argument("id", type=int, help="Task ID to display.")
+    show_parser.add_argument("--json", action="store_true", help="Output task details as JSON.")
+
     return parser
 
 
@@ -361,6 +366,17 @@ def _dispatch(args: argparse.Namespace, manager: TaskManager) -> int:
 
     if args.command == "tags":
         print(format_tags(manager.tag_counts(include_archived=args.archived)))
+        return 0
+
+    if args.command == "show":
+        task = manager.get(args.id)
+        if task is None:
+            print(f"Task #{args.id} not found.")
+            return 1
+        if args.json:
+            print(json.dumps(asdict(task), indent=2))
+            return 0
+        print(format_task_detail(task))
         return 0
 
     return 1
