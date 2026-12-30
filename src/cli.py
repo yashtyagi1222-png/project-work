@@ -380,6 +380,12 @@ def build_parser() -> argparse.ArgumentParser:
     tpl_delete = tpl_actions.add_parser("delete", help="Delete a saved template.")
     tpl_delete.add_argument("name", help="Template name.")
 
+    agenda_parser = subparsers.add_parser("agenda", help="Group pending tasks into schedule buckets.")
+    agenda_parser.add_argument("--days", type=int, default=7, help="Upcoming window in days (default: 7).")
+    agenda_parser.add_argument("--as-of", default=None, help="Reference date in YYYY-MM-DD format.")
+    agenda_parser.add_argument("--color", choices=("auto", "always", "never"), default="auto")
+    agenda_parser.add_argument("--json", action="store_true", help="Output agenda as JSON.")
+
     return parser
 
 
@@ -758,6 +764,15 @@ def _dispatch(args: argparse.Namespace, manager: TaskManager) -> int:
                 return 1
             print(f"Deleted template '{args.name.strip().lower()}'.")
             return 0
+
+    if args.command == "agenda":
+        agenda = build_agenda(manager, as_of=args.as_of, days=args.days)
+        if args.json:
+            payload = {k: [asdict(t) for t in v] for k, v in agenda.items()}
+            print(json.dumps(payload, indent=2))
+            return 0
+        print(format_agenda(agenda, use_color=should_color(args.color)))
+        return 0
 
     return 1
 
