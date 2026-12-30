@@ -268,6 +268,11 @@ def build_parser() -> argparse.ArgumentParser:
     unblock_parser.add_argument("id", type=int, help="Blocked task ID.")
     unblock_parser.add_argument("blocker_id", type=int, help="Blocker task ID to remove.")
 
+    upcoming_parser = subparsers.add_parser("upcoming", help="List tasks due within the next N days.")
+    upcoming_parser.add_argument("--days", type=int, default=7, help="Lookahead window in days (default: 7).")
+    upcoming_parser.add_argument("--as-of", default=None, help="Start date in YYYY-MM-DD format (default: today).")
+    upcoming_parser.add_argument("--json", action="store_true", help="Output results as JSON.")
+
     return parser
 
 
@@ -543,6 +548,18 @@ def _dispatch(args: argparse.Namespace, manager: TaskManager) -> int:
             print(f"Task #{args.id} not found.")
             return 1
         print(f"Removed blocker #{args.blocker_id} from task #{task.id}.")
+        return 0
+
+    if args.command == "upcoming":
+        tasks = manager.due_soon(days=args.days, as_of=args.as_of)
+        if args.json:
+            print(format_json_tasks(tasks))
+            return 0
+        if not tasks:
+            print("No upcoming tasks.")
+            return 0
+        for task in tasks:
+            print(format_task(task))
         return 0
 
     return 1
