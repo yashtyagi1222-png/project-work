@@ -114,6 +114,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Include archived tasks.",
     )
+    list_parser.add_argument(
+        "--ready",
+        action="store_true",
+        help="Show only incomplete, unblocked tasks.",
+    )
 
     done_parser = subparsers.add_parser("done", help="Mark a task as complete.")
     done_parser.add_argument("id", type=int, help="ID of the task to complete.")
@@ -255,6 +260,14 @@ def build_parser() -> argparse.ArgumentParser:
     tag_rm.add_argument("id", type=int, help="Task ID.")
     tag_rm.add_argument("tag", help="Tag name to remove.")
 
+    block_parser = subparsers.add_parser("block", help="Mark a task as blocked by another task.")
+    block_parser.add_argument("id", type=int, help="Task ID to block.")
+    block_parser.add_argument("blocker_id", type=int, help="Blocking task ID.")
+
+    unblock_parser = subparsers.add_parser("unblock", help="Remove a blocker from a task.")
+    unblock_parser.add_argument("id", type=int, help="Blocked task ID.")
+    unblock_parser.add_argument("blocker_id", type=int, help="Blocker task ID to remove.")
+
     return parser
 
 
@@ -301,6 +314,7 @@ def _dispatch(args: argparse.Namespace, manager: TaskManager) -> int:
             sort_by=args.sort,
             due_before=args.due_before,
             include_archived=args.archived,
+            ready_only=args.ready,
         )
         if args.json:
             print(format_json_tasks(tasks))
@@ -513,6 +527,22 @@ def _dispatch(args: argparse.Namespace, manager: TaskManager) -> int:
             return 1
         tag_str = ", ".join(task.tags) if task.tags else "-"
         print(f"{verb} tags on #{task.id}: {tag_str}")
+        return 0
+
+    if args.command == "block":
+        task = manager.add_blocker(args.id, args.blocker_id)
+        if task is None:
+            print(f"Task #{args.id} not found.")
+            return 1
+        print(f"Task #{task.id} is now blocked by #{args.blocker_id}.")
+        return 0
+
+    if args.command == "unblock":
+        task = manager.remove_blocker(args.id, args.blocker_id)
+        if task is None:
+            print(f"Task #{args.id} not found.")
+            return 1
+        print(f"Removed blocker #{args.blocker_id} from task #{task.id}.")
         return 0
 
     return 1
