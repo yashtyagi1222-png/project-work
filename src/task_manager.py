@@ -10,36 +10,18 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import List, Optional, Sequence
 
+from src.validation import (
+    VALID_PRIORITIES,
+    VALID_RECURRENCES,
+    VALID_SORT_KEYS,
+    normalize_tags,
+    validate_due_date,
+    validate_priority,
+    validate_sort_key,
+    validate_title,
+)
+
 DEFAULT_STORE = Path("tasks.json")
-VALID_PRIORITIES = ("low", "medium", "high")
-
-
-def _validate_due_date(value: Optional[str]) -> Optional[str]:
-    if value is None:
-        return None
-    cleaned = value.strip()
-    if not cleaned:
-        return None
-    try:
-        date.fromisoformat(cleaned)
-    except ValueError as exc:
-        raise ValueError(
-            f"Invalid due date '{value}'. Use YYYY-MM-DD format."
-        ) from exc
-    return cleaned
-
-
-def _normalize_tags(tags: Optional[Sequence[str]]) -> List[str]:
-    if not tags:
-        return []
-    seen = set()
-    normalized: List[str] = []
-    for raw in tags:
-        tag = raw.strip().lower()
-        if tag and tag not in seen:
-            seen.add(tag)
-            normalized.append(tag)
-    return normalized
 
 
 @dataclass
@@ -57,12 +39,9 @@ class Task:
     created_at: str = ""
 
     def __post_init__(self) -> None:
-        if self.priority not in VALID_PRIORITIES:
-            raise ValueError(
-                f"Invalid priority '{self.priority}'. Choose from: {', '.join(VALID_PRIORITIES)}."
-            )
-        self.due_date = _validate_due_date(self.due_date)
-        self.tags = _normalize_tags(self.tags)
+        validate_priority(self.priority)
+        self.due_date = validate_due_date(self.due_date)
+        self.tags = normalize_tags(self.tags)
         self.notes = self.notes.strip() if self.notes else ""
         if not self.created_at:
             self.created_at = datetime.now(timezone.utc).isoformat()
@@ -106,9 +85,7 @@ class TaskManager:
         tags: Optional[Sequence[str]] = None,
         notes: str = "",
     ) -> Task:
-        cleaned = title.strip()
-        if not cleaned:
-            raise ValueError("Task title cannot be empty.")
+        cleaned = validate_title(title)
         next_id = max((task.id for task in self.tasks), default=0) + 1
         task = Task(
             id=next_id,
@@ -131,15 +108,10 @@ class TaskManager:
         include_archived: bool = False,
         due_before: Optional[str] = None,
     ) -> List[Task]:
-        if priority is not None and priority not in VALID_PRIORITIES:
-            raise ValueError(
-                f"Invalid priority '{priority}'. Choose from: {', '.join(VALID_PRIORITIES)}."
-            )
-        if sort_by not in ("id", "priority", "due_date"):
-            raise ValueError(
-                f"Invalid sort key '{sort_by}'. Choose from: id, priority, due_date."
-            )
-        cutoff = _validate_due_date(due_before) if due_before is not None else None
+        if priority is not None:
+            validate_priority(priority)
+        validate_sort_key(sort_by)
+        cutoff = validate_due_date(due_before) if due_before is not None else None
         results = list(self.tasks)
         if not include_archived:
             results = [task for task in results if not task.archived]
@@ -175,24 +147,19 @@ class TaskManager:
         tags: Optional[Sequence[str]] = None,
         notes: Optional[str] = None,
     ) -> Optional[Task]:
-        if priority is not None and priority not in VALID_PRIORITIES:
-            raise ValueError(
-                f"Invalid priority '{priority}'. Choose from: {', '.join(VALID_PRIORITIES)}."
-            )
-        validated_due = _validate_due_date(due_date) if due_date is not None else None
+        if priority is not None:
+            validate_priority(priority)
+        validated_due = validate_due_date(due_date) if due_date is not None else None
         for task in self.tasks:
             if task.id == task_id:
                 if title is not None:
-                    cleaned = title.strip()
-                    if not cleaned:
-                        raise ValueError("Task title cannot be empty.")
-                    task.title = cleaned
+                    task.title = validate_title(title)
                 if priority is not None:
                     task.priority = priority
                 if due_date is not None:
                     task.due_date = validated_due
                 if tags is not None:
-                    task.tags = _normalize_tags(tags)
+                    task.tags = normalize_tags(tags)
                 if notes is not None:
                     task.notes = notes.strip()
                 self._save()
@@ -283,7 +250,7 @@ class TaskManager:
         }
 
     def overdue(self, as_of: Optional[str] = None) -> List[Task]:
-        cutoff = _validate_due_date(as_of) if as_of is not None else date.today().isoformat()
+        cutoff = validate_due_date(as_of) if as_of is not None else date.today().isoformat()
         results = [
             task
             for task in self.tasks
