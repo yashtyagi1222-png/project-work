@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import List, Optional
 
 DEFAULT_STORE = Path("tasks.json")
+VALID_PRIORITIES = ("low", "medium", "high")
 
 
 @dataclass
@@ -18,9 +19,14 @@ class Task:
     id: int
     title: str
     done: bool = False
+    priority: str = "medium"
     created_at: str = ""
 
     def __post_init__(self) -> None:
+        if self.priority not in VALID_PRIORITIES:
+            raise ValueError(
+                f"Invalid priority '{self.priority}'. Choose from: {', '.join(VALID_PRIORITIES)}."
+            )
         if not self.created_at:
             self.created_at = datetime.now(timezone.utc).isoformat()
 
@@ -43,12 +49,12 @@ class TaskManager:
         payload = json.dumps([asdict(task) for task in self.tasks], indent=2)
         self.store_path.write_text(payload + "\n", encoding="utf-8")
 
-    def add(self, title: str) -> Task:
+    def add(self, title: str, priority: str = "medium") -> Task:
         cleaned = title.strip()
         if not cleaned:
             raise ValueError("Task title cannot be empty.")
         next_id = max((task.id for task in self.tasks), default=0) + 1
-        task = Task(id=next_id, title=cleaned)
+        task = Task(id=next_id, title=cleaned, priority=priority)
         self.tasks.append(task)
         self._save()
         return task
