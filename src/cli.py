@@ -9,6 +9,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Optional, Sequence
 
+from src.config import load_config
 from src.formatting import (
     format_json_tasks,
     format_stats,
@@ -23,9 +24,15 @@ from src.task_manager import DEFAULT_STORE, VALID_PRIORITIES, VALID_RECURRENCES,
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Simple CLI task manager.")
     parser.add_argument(
+        "--config",
+        type=Path,
+        default=None,
+        help="Optional path to a JSON config file (default: taskrc.json if present).",
+    )
+    parser.add_argument(
         "--store",
         type=Path,
-        default=DEFAULT_STORE,
+        default=None,
         help=f"Path to the JSON task file (default: {DEFAULT_STORE}).",
     )
 
@@ -36,8 +43,8 @@ def build_parser() -> argparse.ArgumentParser:
     add_parser.add_argument(
         "--priority",
         choices=VALID_PRIORITIES,
-        default="medium",
-        help="Priority level for the task (default: medium).",
+        default=None,
+        help="Priority level for the task (default: medium or config value).",
     )
     add_parser.add_argument(
         "--due",
@@ -88,7 +95,7 @@ def build_parser() -> argparse.ArgumentParser:
     list_parser.add_argument(
         "--sort",
         choices=("id", "priority", "due_date"),
-        default="id",
+        default=None,
         help="Sort tasks by id, priority, or due_date.",
     )
     list_parser.add_argument(
@@ -239,7 +246,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
-        manager = TaskManager(args.store)
+        config = load_config(args.config)
+        store_path = args.store if args.store is not None else config.store
+        if args.command == "add" and args.priority is None:
+            args.priority = config.default_priority
+        if args.command == "list" and args.sort is None:
+            args.sort = config.default_sort
+        manager = TaskManager(store_path)
         return _dispatch(args, manager)
     except json.JSONDecodeError as exc:
         print(f"Error: invalid JSON file ({exc.msg}).", file=sys.stderr)
